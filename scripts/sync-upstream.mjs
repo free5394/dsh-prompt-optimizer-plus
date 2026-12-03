@@ -30,13 +30,14 @@ const MANIFEST_NAME = 'UPSTREAM.json'
 
 const USAGE = `用法：
   node scripts/sync-upstream.mjs --check [--vendor <dir>]
+  node scripts/sync-upstream.mjs --check [--from <上游检出目录>] [--vendor <dir>]
   node scripts/sync-upstream.mjs --manifest --from <上游检出目录> [--vendor <dir>]
   node scripts/sync-upstream.mjs --update   --from <上游检出目录> [--vendor <dir>]
 
   --check     校验清单自洽与正文指纹（默认模式）
   --manifest  按清单路径重算 sha256，重写 ${MANIFEST_NAME}
   --update    重算指纹并刷新 commit / commitDate / upstreamVersion
-  --from      上游仓库检出目录（--manifest / --update 必填）
+  --from      上游仓库检出目录（--manifest / --update 必填；--check 给了则额外做逐字节比对）
   --vendor    vendor 目录，默认 vendor/prompt-optimizer`
 
 function fail(message) {
@@ -70,6 +71,24 @@ function parseArgs(argv) {
   }
   if (options.from !== undefined) options.from = resolve(options.from)
   return options
+}
+
+/** 上游仓库路径 → vendor 内落点，规则见规格 §3.1。 */
+const UPSTREAM_TEMPLATE_PREFIX = 'packages/core/src/services/template/'
+
+function vendorRelPath(upstreamPath) {
+  if (!upstreamPath.startsWith(UPSTREAM_TEMPLATE_PREFIX)) {
+    throw new Error(`清单路径不在规格 §3.1 的映射范围内：${upstreamPath}`)
+  }
+  const rest = upstreamPath.slice(UPSTREAM_TEMPLATE_PREFIX.length)
+  return rest.startsWith('default-templates/')
+    ? join('templates', rest.slice('default-templates/'.length))
+    : join('template', rest)
+}
+
+/** 读文件并算指纹；三处调用都要「读 + 算」，收在这里免得各写一遍。 */
+async function digestOf(path) {
+  return sha256(await readFile(path))
 }
 
 function sha256(buffer) {
@@ -142,23 +161,41 @@ async function check(options) {
   let verified = 0
   for (const file of manifest.files ?? []) {
     if (typeof file?.path !== 'string') continue
-    const localPath = join(options.vendor, file.path)
+    const localPath = join(options.vendor, vendorRelPath(file.path))
     if (!existsSync(localPath)) continue
-    const digest = sha256(await readFile(localPath))
+    const digest = await digestOf(localPath)
     verified += 1
-    if (digest !== file.sha256) drifted.push(`${file.path}（清单 ${file.sha256} ≠ 实际 ${digest}）`)
+    if (digest !== file.sha256) drifted.push(`${file.path}（清单 ${file.sha256} ≠ vendor ${digest}）`)
   }
-  for (const file of drifted) fail(`指纹漂移：${file}`)
 
-  if (process.exitCode === 1) {
-    console.error(`\n共 ${drifted.length} 个文件漂移，${paths.length} 个文件在清单内，${verified} 个已在 vendor 内比对。`)
-    return
+  // 给了上游检出目录时，再对着锁定的 commit 逐字节核对一次清单本身。
+  let upstreamChecked = 0
+  if (options.from) {
+    if (!existsSync(options.from)) fail(`--from 目录不存在：${options.from}`)
+    for (const file of manifest.files ?? []) {
+      if (typeof file?.path !== 'string') continue
+      const sourcePath = join(options.from, file.path)
+      if (!existsSync(sourcePath)) {
+        drifted.push(`${file.path}（上游检出不完整：文件不存在）`)
+        continue
+      }
+      const digest = await digestOf(sourcePath)
+      upstreamChecked += 1
+      if (digest !== file.sha256) drifted.push(`${file.path}（清单 ${file.sha256} ≠ 上游 ${digest}）`)
+    }
   }
+
+  if (drifted.length > 0) {
+    for (const file of drifted) console.error(`✗ 指纹漂移：${file}`)
+    fail(`共 ${drifted.length} 处漂移；清单 ${paths.length} 个文件，vendor 内比对 ${verified} 个，上游比对 ${upstreamChecked} 个。`)
+  }
+
   const pending = paths.length - verified
   console.log(
     `✓ ${manifest.repo}@${manifest.commit.slice(0, 12)}：清单 ${paths.length} 个文件自洽` +
-      (verified > 0 ? `，${verified} 个正文指纹一致` : '，vendor 内暂无正文') +
+      (verified > 0 ? `，${verified} 个 vendor 正文指纹一致` : '，vendor 内暂无正文') +
       (pending > 0 ? `，${pending} 个待 M1 引入正文` : '') +
+      (options.from ? `，${upstreamChecked} 个已与上游检出逐字节核对` : '') +
       `（${manifestPath}）`,
   )
 }
@@ -179,7 +216,7 @@ async function recompute(options, { refreshMeta }) {
       missing.push(file.path)
       continue
     }
-    files.push({ ...file, sha256: sha256(await readFile(sourcePath)) })
+    files.push({ ...file, sha256: await digestOf(sourcePath) })
   }
   if (missing.length > 0) {
     throw new Error(`上游检出目录里缺少 ${missing.length} 个清单文件：\n  ${missing.join('\n  ')}`)

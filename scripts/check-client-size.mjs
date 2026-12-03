@@ -28,9 +28,9 @@ const raw = readFileSync(BUNDLE)
 const gzipped = gzipSync(raw, { level: 9 })
 const kib = (n) => (n / 1024).toFixed(2)
 
-if (gzipped.byteLength > BUDGET_BYTES) {
+if (gzipped.byteLength >= BUDGET_BYTES) {
   console.error(
-    `✗ 客户端 bundle gzip ${kib(gzipped.byteLength)} KiB 超出预算 ${kib(BUDGET_BYTES)} KiB（原始 ${kib(raw.byteLength)} KiB）`,
+    `✗ 客户端 bundle gzip ${kib(gzipped.byteLength)} KiB 已达或超出预算 ${kib(BUDGET_BYTES)} KiB（原始 ${kib(raw.byteLength)} KiB）`,
   )
   process.exit(1)
 }

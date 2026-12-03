@@ -106,12 +106,15 @@ vendor/prompt-optimizer/templates/{optimize,user-optimize,iterate}/...
 | `routes.ts` | `ROUTES`、请求与响应类型 | 三条路由：optimize / cancel / templates |
 | `config.ts` | `Config` | 配置字段名与默认值 |
 
-本切片只固定模块名、导出名与「零运行时依赖」约束；字段级定义随 0002 / 0003 规格落。
+本切片只固定模块名、导出名与「零运行时依赖」约束；字段级定义随 0002 / 0003 规格落
+（实现期已在 M0 落定，理由与裁决见 §8 实现记录第 1 条）。
 
 ### 3.5 `UPSTREAM.json` 形状
 
 顶层字段：`repo`、`commit`、`commitDate`、`upstreamVersion`、`license`、`fileCount`、
 `files`；`files[]` 每项含 `path`（上游仓库相对路径）、`sha256`（全量）、`role`。
+另有两类派生字段由脚本写入、不手维护：顶层 `licenseNote`、`generatedBy`（来源与生成方式，
+供人读）；`files[]` 的 `family`、`id`、`lang`、`context`（从 `path` 解析，供按家族/语言筛查）。
 
 ### 3.6 兼容矩阵行形状
 
@@ -136,7 +139,7 @@ vendor/prompt-optimizer/templates/{optimize,user-optimize,iterate}/...
 | AC-0001-08 | 模板四列表头一字不差 | `grep -cF` 命中表头整行 | `specs/TEMPLATE.md` |
 | AC-0001-09 | 本规格八节齐备 | `grep -c '^## '` 输出 8 | 本文件 |
 | AC-0001-10 | AC id 连续不跳号 | `grep -o 'AC-0001-[0-9][0-9]'` 去重排序后连续 | 本文件 |
-| AC-0001-11 | 清单可重生成无漂移 | `pnpm sync-manifest` 后 `git diff` 为空 | CI 日志 |
+| AC-0001-11 | 清单可重生成无漂移 | `pnpm check:vendor` 退出 0（离线）；有上游检出时再跑 `pnpm sync-manifest && git diff --exit-code vendor/` | CI 日志（门 3） |
 | AC-0001-12 | 上游元数据锁死单一 commit | `node -p` 读 commit 与版本 | `UPSTREAM.json` |
 | AC-0001-13 | 文档含六道门与隔离说明 | 人工项：两个小节可检索到 | `docs/dev/dev-setup.md` |
 | AC-0001-14 | 干净环境按文档可跑通 | 人工项：新建目录照做至 `pnpm verify` | issue 评论 |
@@ -159,11 +162,11 @@ vendor/prompt-optimizer/templates/{optimize,user-optimize,iterate}/...
 | AC-0001-31 | vitest 双 project 可跑 | `pnpm test` 退出码 0 | CI 日志 |
 | AC-0001-32 | 目录骨架齐备 | `ls -d` 断言七个目录存在 | `src/` 等 |
 | AC-0001-33 | 指纹校验可用 | `node scripts/sync-upstream.mjs --check` 为 0 | CI 日志 |
-| AC-0001-34 | 同步脚本幂等 | `--manifest` 连跑两次无 diff | CI 日志 |
+| AC-0001-34 | 同步脚本幂等 | `tests/unit/sync-upstream.spec.ts` 的「连跑两次不产生 diff」 | CI 日志（门 2） |
 | AC-0001-35 | CI 六道门全部执行 | 人工项：改坏一处看是否被拦 | CI 日志链接 |
-| AC-0001-36 | 本地一次复现全部门 | `pnpm verify` 退出码 0 | CI 日志 |
+| AC-0001-36 | 本地一次复现全部门 | `pnpm verify` 退出码 0（门 5、门 6 在 M0 显式 SKIP，见 §6） | CI 日志（门 1–4） |
 | AC-0001-37 | 冒烟产物不进仓库 | `.gitignore` 含 `.scratch/` | `.gitignore` |
-| AC-0001-38 | boot 冒烟可执行 | 人工项：临时 profile 安装后启动无错 | issue 评论 |
+| AC-0001-38 | boot 冒烟可执行 | 人工项：临时 profile 装包后启动，HTTP 可达且日志无 error/warn | `docs/dev/compat-matrix.md` §3 + issue 评论 |
 | AC-0001-39 | 依赖基线为最小集 | `node -p` 断言 dependencies 键集合 | CI 日志 |
 | AC-0001-40 | 安装可复现 | `pnpm install --frozen-lockfile` 为 0 | CI 日志 |
 
@@ -215,11 +218,17 @@ vendor/prompt-optimizer/templates/{optimize,user-optimize,iterate}/...
 
 - 2026-12-03 · v0 · 本版为 M0 首次落盘，覆盖 20 项交付与 40 条验收标准 ·
   依据 PRD §12 与 ADR-0001 / 0002 / 0003
-- 2026-12-03 · 实现记录 · 20 项交付落盘，`pnpm verify` 通过。三处实现期偏差，均不改验收标准：
-  1. `contracts/` 的字段级定义提前落定（错误码 14 条、事件五类、路由三条、配置十六键），
-     依据是 PRD §7 / §8.1 / §10 已定稿；规格 §3.4 原允许留到 0002 / 0003，提前落定不冲突。
+- 2026-12-03 · 实现记录 · 20 项交付落盘，`pnpm verify` 通过。三处实现期偏差，前两处已回写正文，
+  第三处是尚未达成的外部口径，转 M1 收口：
+  1. `contracts/` 的字段级定义提前到 M0 落定（错误码 14 条、事件五类、路由三条、配置十六键），
+     这是对 §3.4「字段级定义随 0002 / 0003 落」的一次**边界改写**，不是无害补充：字段级内容
+     本属后两个切片。改的理由是 PRD §7 / §8.1 / §10 的表格已定稿，字段集合不需要新设计，
+     推迟只会让 0002 / 0003 各抄一遍，与 GLOSSARY「文档只从契约源生成，不手抄」相悖；
+     §3.4 末尾已加指针。若后续切片要改字段，改 `contracts/` 而不是改这份规格。
   2. 路由只落三条：PRD §8.1 另有 `GET /prompt-optimizer-plus/models`，与本切片 §3.4「三条路由」
      不一致；按本切片落三条，`contracts/routes.ts` 头部注明该差异，`/models` 的去留留给规格 0003。
-  3. 客户端体积门实现为「本 bundle 的 gzip 体积 ≤ 60 KiB」：客户端对 react 三件做了 neverBundle，
-     打进产物的部分即相对宿主基线的净增量，等价于 PRD §3.4 的「bundle gzip 增量」。
-
+  3. 客户端体积门**未完全达成** PRD §3.4 的「与同 profile 未启用本插件的基线对比，增量 < 60 KiB」：
+     当前 `scripts/check-client-size.mjs` 测的是本 bundle 的 gzip 绝对值（预算 60 KiB，取 `>=` 判红），
+     并未减去宿主基线。react 三件是 neverBundle，所以「打进产物的部分」约等于增量，但这只是近似，
+     不是测量。M1 改成同 profile 双次构建对比（关/开本插件各构建一次，取差值），在此之前本门保留，
+     但要按近似理解，不得在发布清单里写成「已满足 §3.4 增量口径」。收口人：宿主路由实现者。

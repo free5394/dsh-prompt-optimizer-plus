@@ -1,7 +1,7 @@
 {
   "name": "dsh-prompt-optimizer-plus",
   "version": "0.0.1",
-  "description": "DSH 插件：在会话输入区一键优化当前提示词，vendor 上游 prompt-optimizer 模板并保持逐字保真",
+  "description": "DSH 插件：在 composer（输入框）里把草稿优化成更完整的提示词，模板 vendor 自上游 prompt-optimizer 并逐字保真",
   "license": "AGPL-3.0-only",
   "author": "yyb7lzwk",
   "keywords": [
