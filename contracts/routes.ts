@@ -31,7 +31,7 @@ export const ROUTE_META = {
   cancel: {
     method: 'POST',
     request: 'CancelRequest',
-    response: '规格 0003 定稿',
+    response: '204 空体',
     summary: '按会话取消在飞请求',
   },
   templates: {

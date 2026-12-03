@@ -10,9 +10,10 @@
 
 import { createHash } from 'node:crypto'
 import { readFile, writeFile } from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 
-const REPO_ROOT = new URL('..', import.meta.url).pathname
+const REPO_ROOT = fileURLToPath(new URL('..', import.meta.url))
 const DOC_PATH = join(REPO_ROOT, 'docs/dev/contracts.md')
 const SOURCES = ['error-codes', 'ndjson-events', 'routes', 'config']
 

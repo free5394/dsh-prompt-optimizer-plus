@@ -48,7 +48,7 @@ CI 用 `pnpm check:contracts` 校验零 diff（门 6）。
 | 名称 | 方法 | 路径 | 请求体 | 响应体 | 用途 |
 | --- | --- | --- | --- | --- | --- |
 | optimize | POST | /prompt-optimizer-plus/optimize | OptimizeRequest | NDJSON 事件流（见 ndjson-events.ts） | 优化草稿，边产边出 |
-| cancel | POST | /prompt-optimizer-plus/cancel | CancelRequest | 规格 0003 定稿 | 按会话取消在飞请求 |
+| cancel | POST | /prompt-optimizer-plus/cancel | CancelRequest | 204 空体 | 按会话取消在飞请求 |
 | templates | GET | /prompt-optimizer-plus/templates | 无 | TemplatesResponse | 模板元数据，不含正文 |
 
 ## 4 配置项
@@ -76,4 +76,4 @@ CI 用 `pnpm check:contracts` 校验零 diff（门 6）。
 
 <!-- END GENERATED: contracts -->
 
-<!-- 源指纹：error-codes.ts a29032c8a836、ndjson-events.ts fb1192d0fc45、routes.ts d65c76e263a6、config.ts a7d3fc39aefa -->
+<!-- 源指纹：error-codes.ts a29032c8a836、ndjson-events.ts fb1192d0fc45、routes.ts 7c4a60512aea、config.ts a7d3fc39aefa -->

@@ -11,11 +11,13 @@
 本地开发与验证用路径安装（当前唯一可用方式，包尚未发布到 npm）：
 
 ```bash
+dsh --profile <profile> --from-default-profile web   # 空模板 profile 不含 web app，先建
 dsh plugin --profile <profile> add /path/to/dsh-prompt-optimizer-plus
-dsh --profile <profile>
+dsh --profile <profile> --port 3099
 ```
 
 `<profile>` 换成一个独立的 profile 名，不要装进日常在用的 profile——冒烟要能随时整个删掉重来。
+app 参数直接跟在 profile 后面，写成 `dsh --profile <profile> web` 会报 `too many arguments`。
 完整流程（临时 profile 创建、清理、日志位置）见 `docs/dev/dev-setup.md`。
 
 发布后：

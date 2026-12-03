@@ -61,9 +61,9 @@ pnpm install --frozen-lockfile --store-dir "$PWD/.scratch/pnpm-store"
 | `pnpm check:vendor` | 校验 `UPSTREAM.json` 自洽 + vendor 正文指纹（离线，CI 就跑这条） | 改 vendor 前后 |
 | `node scripts/sync-upstream.mjs --check --from .scratch/prompt-optimizer` | 额外对着上游检出逐字节核对清单（pnpm 会把 `--from` 当自己的参数，所以直调脚本） | 怀疑清单被改过 |
 | `pnpm sync-manifest` | 按 `.scratch/prompt-optimizer` 重算指纹（幂等） | 升级上游后（只在有检出时） |
-| `pnpm check:licenses` | 门 5 占位：**M0 显式 SKIP 并退出 1** | 只在 CI 里带 `continue-on-error` 跑 |
-| `pnpm check:contracts` | 门 6 占位：**M0 显式 SKIP 并退出 1** | 同上 |
-| `pnpm verify` | 除 5、6 两道 SKIP 门之外逐个串跑（lint → typecheck → test → build → check:size → check:vendor） | 提交前一次过 |
+| `pnpm check:licenses` | 门 5：生产依赖许可白名单（`pnpm licenses list --prod`） | 提交前 |
+| `pnpm check:contracts` | 门 6：`docs/dev/contracts.md` 与契约源零 diff | 改 `contracts/` 后 |
+| `pnpm verify` | 六道门串跑（lint → typecheck → test → build → check:size → check:vendor → check:licenses → check:contracts） | 提交前一次过 |
 
 `pnpm sync-manifest` 依赖一份上游检出目录；默认路径是 `.scratch/prompt-optimizer`
 （不入库）。没有它时用显式路径：
@@ -84,12 +84,11 @@ CI 定义在 `.github/workflows/ci.yml`，与本地命令一一对应：
 | 2 | 类型与行为 | `pnpm typecheck && pnpm test` | 生效（node + jsdom 双 project） |
 | 3 | vendor 指纹 | `pnpm check:vendor` | 生效；M0 无正文，M1 引入正文后自动变成真正的逐字节门 |
 | 4 | 构建与客户端体积 | `pnpm build && pnpm check:size` | 生效（gzip 增量预算 60 KiB） |
-| 5 | 依赖许可白名单 | `pnpm check:licenses` | **M1 补齐**：M0 显式 SKIP 且退出 1 |
-| 6 | 契约文档一致性 | `pnpm check:contracts` | **M1 补齐**：M0 显式 SKIP 且退出 1 |
+| 5 | 依赖许可白名单 | `pnpm check:licenses` | 生效：生产依赖 4 个，均 MIT |
+| 6 | 契约文档一致性 | `pnpm check:contracts` | 生效：与 `contracts/` 零 diff |
 
-第 5、6 道门在骨架期用 `continue-on-error: true` 的步骤实现：步骤本身打印
-`SKIP` 并以退出码 1 结束，因此不会静默通过（M1 不会误以为门已在），同时不把 M0 的
-CI 打成红灯。补齐时删掉 `continue-on-error`、把步骤换成真实命令即可。
+门 5、6 在 M1 已换成真实命令：`scripts/check-licenses.mjs` 与
+`scripts/gen-contracts-doc.mjs --check`，CI 里不再有 `continue-on-error` 的占位步骤。
 
 ## 5. 临时 profile 冒烟（隔离）
 

@@ -63,11 +63,7 @@
   两者皆缺席则不注册、不抛错、`logger.warn` 一次，插件的其余能力照常。
 - 路径一律取 `ROUTES`，不另行硬编码；方法见下表。
 
-| 名 | 方法 | 路径 | 请求类型 | 响应 |
-| --- | --- | --- | --- | --- |
-| optimize | POST | `ROUTES.optimize` | `OptimizeRequest` | NDJSON 流 |
-| cancel | POST | `ROUTES.cancel` | `CancelRequest` | 204 空体 |
-| templates | GET | `ROUTES.templates` | 无 | `TemplatesResponse` |
+路由表以 `contracts/routes.ts` 的 `ROUTE_META` 为准（方法、路径、请求与响应类型），本规格不复制；`docs/dev/contracts.md` §3 是同一份的渲染结果。
 
 - 媒体类型：optimize 与全部错误响应为 `application/x-ndjson; charset=utf-8`；
   templates 为 `application/json; charset=utf-8`；204 无响应体、无 `Content-Type`。
@@ -80,7 +76,7 @@
 - 序列：`ReadyEvent`（首帧）→ `MetaEvent` → `DeltaEvent` 0..N → `DoneEvent` 或 `ErrorEvent`，
   终止事件恰一个。
 - 每行一个 JSON 对象，UTF-8，`\n` 结尾；不空行、不合并、不美化；`type` 是唯一判别字段。
-- 首帧写出前固定 HTTP 200，之后不再改状态码（见 3.3）。
+- 首帧写出时固定 HTTP 200，之后不再改状态码（见 3.3）。
 - `UsageInfo` 缺失即 provider 未报告：`DoneEvent` 省略 `usage`，禁止补 0（PRD §8.1）。
 - 事件类型集合等于 `ServerEventType`；增删事件类型属契约变更，不在本规格范围。
 
@@ -105,7 +101,7 @@
 | 进程级在飞超限 | `E_CONCURRENCY` | 429 |
 | 无可用模型路由（0002 判定） | `E_NO_ROUTE` | 503 |
 
-以上全部发生在进入编排前，不消耗模型调用。
+以上全部发生在进入编排前，不消耗模型调用。`E_NO_ROUTE` 属 HTTP 层结论（503 响应体），不进入 NDJSON 流、也不写 `ready` 帧。
 
 ### 3.4 栅栏判定
 
@@ -169,7 +165,7 @@
 | AC-0003-16 | 断连释放额度、不再写事件、无未处理异常 | `pnpm vitest run tests/host -t 断连` | 测试文件 |
 | AC-0003-17 | templates 返回元数据数组、无正文字段、过同一栅栏 | `pnpm vitest run tests/host -t 模板` | 测试文件 |
 | AC-0003-18 | 日志不含草稿正文与结果正文 | `pnpm vitest run tests/host -t 日志` | 测试文件 |
-| AC-0003-19 | `ready` 首帧先于路由解析与模型首 token 写出 | `pnpm vitest run tests/host -t 首帧` | 测试文件 |
+| AC-0003-19 | 路由解析失败走 HTTP 503 + `error` 体、不写 `ready`；成功后 `ready` 先于模型首 token | `pnpm vitest run tests/host -t 首帧` | 测试文件 |
 | AC-0003-20 | 临时 profile 上人工复现 401/403/413/200 | 人工项：dev-setup §5 加 curl，见下 | `compat-matrix.md` |
 
 命令准备（AC-0003-20 用；`$TOKEN` 取自 dev-setup §5 启动日志打印的 URL）：
@@ -177,8 +173,17 @@
 ```bash
 export DSH_HOME=$PWD/.scratch/dsh-home
 dsh --profile po-smoke --port 3099 --host 127.0.0.1     # 保持前台运行
-# 取会话 Cookie
-curl -si "http://127.0.0.1:3099/?token=$TOKEN" -o /dev/null -D - | grep -i set-cookie
+# 取会话 Cookie：必须存盘，后面每个请求都带
+curl -si -c .scratch/cookies.txt "http://127.0.0.1:3099/?token=$TOKEN" -o /dev/null -D -
+C="curl -s -b .scratch/cookies.txt"
+$C -o /dev/null -w '%{http_code}\n' -X POST http://127.0.0.1:3099/prompt-optimizer-plus/optimize \
+  -H 'content-type: application/json' -d '{"draft":"你好","draftRev":1}'   # 期望 200 + NDJSON
+$C -o /dev/null -w '%{http_code}\n' -X POST http://127.0.0.1:3099/prompt-optimizer-plus/optimize \
+  -H 'content-type: application/json' -d '{"draft":"你好","draftRev":1,"provider":"x"}'   # 期望 403
+$C -o /dev/null -w '%{http_code}\n' -X POST http://127.0.0.1:3099/prompt-optimizer-plus/optimize \
+  -H 'content-type: application/json' --data-binary @.scratch/big.json   # 期望 413
+curl -s -o /dev/null -w '%{http_code}\n' -X POST http://127.0.0.1:3099/prompt-optimizer-plus/optimize \
+  -H 'content-type: application/json' -d '{"draft":"你好","draftRev":1}'   # 不带 Cookie，期望 401/403
 # 300 KB 请求体
 python3 -c 'import json;print(json.dumps({"draft":"a"*300000,"draftRev":1}))' \
   > .scratch/big.json
@@ -231,10 +236,9 @@ python3 -c 'import json;print(json.dumps({"draft":"a"*300000,"draftRev":1}))' \
 | 问题 | 收口人 | 取证手段与影响 |
 | --- | --- | --- |
 | `GET /models` 是否实现、形状如何 | 宿主路由实现者 | PRD 已声明 M0/M1 不实现；影响图像模型时的面板选择面 |
-| F9 文案落点：§10 记 0005，0004 C8 声明自己覆盖 | PRD 维护者（D10/D11） | 两者都符合 F9，需择一写进 §10 与切片索引 |
 | §8.1 optimize 序列行未含 `ready`，同节哨兵条已含 | PRD 维护者（D10/D11） | 本规格按哨兵条发首帧，序列行需补 |
 
-四项都不阻塞本切片开工：不确定性都在「码值语义」与「文档口径」，判定条件与拒绝行为已可执行。
+两项都不阻塞本切片开工：不确定性都在「码值语义」与「文档口径」，判定条件与拒绝行为已可执行。
 取证完成后回写对应文档与 `compat-matrix`，不改本切片验收标准。
 
 ## 8. 变更记录
