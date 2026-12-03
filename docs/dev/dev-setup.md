@@ -151,3 +151,11 @@ vendor/prompt-optimizer/  UPSTREAM.json（M0 无正文正文，M1 引入）
   里写了分支名。清单只接受具体 commit，避免上游移动导致「同一清单两种内容」。
 - **`check:vendor` 报漂移但 vendor 内没有正文**：正常。M0 的 vendor 只有清单，
   漂移只会来自清单自身被手改；用 `pnpm sync-manifest` 重算后复查 `git diff`。
+- **CI 在「取出仓库」一步红，报 `mismatched algorithms: client sha1; server sha256`**：
+  本仓库用 SHA-256 对象格式，而 `actions/checkout@v4` 的 `git init` 只建 sha1 仓库。
+  `ci.yml` 已锁 `checkout@v7`（`actions/checkout#2439` 修了 init），不要降回 v4；
+  同时它显式 `ref` 到分支名，避免退回按 pull_request 合并提交 SHA 直取——那种取法在
+  sha256 仓库上会报 `couldn't find remote ref <64 位 sha>`。
+- **`git push -u origin HEAD:refs/heads/<分支>` 之后本地 main 的跟踪变了**：`-u` 会把
+  当前分支的上游设成被推的目标。用 `git branch --unset-upstream main` 再
+  `git branch --set-upstream-to=origin/main main` 改回来。
