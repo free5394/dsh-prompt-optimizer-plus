@@ -19,6 +19,8 @@
 | `0.2.2-rc.5` | 同上 + 在浏览器里看输入框旁是否真的出现按钮、点开是否真的出面板 | 未执行 | 本机无浏览器与图形环境，只验到「启动无错、插件已登记」，没有验到渲染（见 §3.3） |
 | `0.2.2-rc.5` | 同上 + 真实模型路由（`ctx.llm.stream` 流式优化） | 未执行 | 隔离 `DSH_HOME` 无 provider 凭据：请求已走到 `ctx.llm.stream`，上游返回 5xx 拒绝，未取到正文（见 §3.4）；有凭据环境按 §3.3 第二行补测 |
 | `0.2.2-rc.5` | node `24.22.3` / 一次性 profile `po-smoke`（`--from-default-profile web`）/ 本包 `0.0.1` / 端口 `3099` / `DSH_HOME` 隔离在 `.scratch/dsh-home` | 通过 | 2026-12-03：带会话 Cookie `GET /prompt-optimizer-plus/templates` 返回 200 `application/json`（真实目录 14 个模板，首条 `analytical-optimize`）；`POST /prompt-optimizer-plus/optimize` 返回 200 `application/x-ndjson`，事件序列 `ready` → `meta`（`provider=deepseek-official`、`model=deepseek-flash`、`route.source=default`）→ `error E_UPSTREAM_5XX`；请求体带 `provider` 返回 403；无 Cookie 返回 401（见 §3.4） |
+| `0.2.2-rc.5` | 同上 + 真实模型路由（默认 `DSH_HOME` 的已登录 provider，一次性 profile `po-model-smoke`） | 通过 | 2026-12-04：`optimize` 返回 `ready` → `meta`（`deepseek-official` / `deepseek-flash` / `route.source=default`）→ `delta`（805 字）→ `done`（`promptTokens:706`、`completionTokens:530`、`elapsedMs:3021`）；`done.text` 非空（见 §3.6） |
+| `0.2.2-rc.5` | 同上 + 在飞取消（长任务 0.35 s 后 `POST /prompt-optimizer-plus/cancel {}`） | 通过 | 2026-12-04：`cancel` 返回 204；同一流内 `ready` → `meta` → `error E_CANCELLED`，无 `done`（见 §3.6） |
 
 ## 3. 证据记录
 
@@ -66,9 +68,10 @@ dsh --profile po-web --port 3099 --host 127.0.0.1 < /dev/null > .scratch/boot.lo
 | 未执行项 | 收口人 | 补齐方式 |
 | --- | --- | --- |
 | 浏览器内渲染：按钮出现在 `conversation.input.right`、面板在 `conversation.input.dock` | 客户端实现者 | 有图形环境时打开一次，确认两处槽位都在，截图留证 |
-| 真实模型路由（`ready → meta → delta… → done`、`done.text` 非空、`POST /cancel` 得 `E_CANCELLED`） | 交付（2026-12-04 尝试，**未执行**） | 隔离 `DSH_HOME` 无 provider 凭据，`meta` 后即 `E_UPSTREAM_5XX`；默认 `~/.dsh` 在本次会话沙箱下只读（写入探针 `EROFS`），不能建一次性 profile、也不读凭据文件。命令与事件见 §3.5，需在有凭据且可写默认 home 的环境补测 |
+| 真实模型路由（`ready → meta → delta… → done`、`done.text` 非空、`POST /cancel` 得 `E_CANCELLED`） | 交付（2026-12-04 **已收口**，见 §3.6） | 隔离 `DSH_HOME` 无凭据那次记在 §3.5；改用默认 `DSH_HOME` 的已登录 provider 后全部通过：`done.text` 805 字、`usage` 706/530、`elapsedMs` 3021、取消得 `E_CANCELLED` |
 
-两项都在 M1 的冒烟 checklist 里（`docs/dev/test-plan.md`，D11 落盘），不在 M0 的验收范围。
+两项都在 M1 的冒烟 checklist 里（`docs/dev/test-plan.md`，D11 落盘），不在 M0 的验收范围。§3.6 之后，
+只剩浏览器内渲染一项待有图形环境时补。
 
 ### 3.4 `apply()` 接线（`0.2.2-rc.5`，2026-12-03）
 
@@ -117,6 +120,34 @@ dsh --profile po-model-smoke --port 3099 --host 127.0.0.1
 工作区外路径挂成只读，对 `~/.dsh` 的写入探针返回 `EROFS`，既不能建一次性 profile，也不允许读取
 凭据文件。真实正文、耗时与取消路径留待有凭据且可写默认 home 的环境补测。临时 profile、日志、
 cookie jar 与 pnpm store 已删除，工作树无残留。
+
+### 3.6 真实模型路由：通过（`0.2.2-rc.5`，2026-12-04）
+
+§3.5 缺的是凭据，不是链路。改用默认 `DSH_HOME`（`~/.dsh`，provider 已登录）后，只新增一个一次性
+profile 目录，未读取也未改写任何凭据文件：
+
+```bash
+export DSH_HOME=$HOME/.dsh
+dsh --profile po-model-smoke --from-default-profile web --dump-config > /dev/null
+dsh plugin --profile po-model-smoke add "$PWD"
+# → + dsh-prompt-optimizer-plus <- ../../../workspaces/dsh-prompt-optimizer-plus
+dsh --profile po-model-smoke --port 3099 --host 127.0.0.1
+# → 日志仅一行：dsh web: http://127.0.0.1:3099/?token=…
+```
+
+带会话 Cookie 的实测：
+
+| 请求 | 结果 |
+| --- | --- |
+| 首页（跟随重定向） | 200，41584 字节 |
+| `GET /prompt-optimizer-plus/templates` | 200 `application/json`，14 个模板 |
+| `POST /prompt-optimizer-plus/optimize`（中文草稿，`includeContext:false`） | 200 `application/x-ndjson`：`ready` → `meta`（`deepseek-official` / `deepseek-flash` / `route.source=default`）→ `delta`（805 字）→ `done`（`promptTokens:706`、`completionTokens:530`、`elapsedMs:3021`） |
+| 长任务（3000 字 PRD 草稿）发出 0.35 s 后 `POST /prompt-optimizer-plus/cancel {}` | `cancel` 204；同一流内 `ready` → `meta` → `error E_CANCELLED`，无 `done` |
+
+判定依据：`done.text` 非空证明正文真的从 provider 流回；`usage` 与 `elapsedMs` 有值证明计量透传；
+`E_CANCELLED` 出现在 `meta` 之后、`done` 之前，证明取消命中的是在飞条目，而不是本地兜底或首事件
+特判。临时 profile 已整体移出 `~/.dsh/profiles`（留在 `/tmp/po-model-smoke-profile-removed` 供复查），
+默认 `web` profile 未被写入，3099 端口已释放。
 
 ## 4. 为什么「未执行」也算一条
 
