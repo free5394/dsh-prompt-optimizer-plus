@@ -66,7 +66,7 @@ dsh --profile po-web --port 3099 --host 127.0.0.1 < /dev/null > .scratch/boot.lo
 | 未执行项 | 收口人 | 补齐方式 |
 | --- | --- | --- |
 | 浏览器内渲染：按钮出现在 `conversation.input.right`、面板在 `conversation.input.dock` | 客户端实现者 | 有图形环境时打开一次，确认两处槽位都在，截图留证 |
-| 真实模型流式优化 | 引擎适配实现者 | 配好 provider 后跑一次 optimize，记录 provider/model/耗时/是否产出正文 |
+| 真实模型路由（`ready → meta → delta… → done`、`done.text` 非空、`POST /cancel` 得 `E_CANCELLED`） | 交付（2026-12-04 尝试，**未执行**） | 隔离 `DSH_HOME` 无 provider 凭据，`meta` 后即 `E_UPSTREAM_5XX`；默认 `~/.dsh` 在本次会话沙箱下只读（写入探针 `EROFS`），不能建一次性 profile、也不读凭据文件。命令与事件见 §3.5，需在有凭据且可写默认 home 的环境补测 |
 
 两项都在 M1 的冒烟 checklist 里（`docs/dev/test-plan.md`，D11 落盘），不在 M0 的验收范围。
 
@@ -93,6 +93,30 @@ dsh --profile po-smoke --port 3099 --host 127.0.0.1
 `meta` 事件证明默认模型来自 `ctx.agentDefaultModel.currentSelection()`、请求已走到 `ctx.llm.stream`；
 `E_UPSTREAM_5XX` 是隔离 `DSH_HOME` 下 provider 未登录导致的真实上游拒绝，不是接线错误。真实模型
 产出正文仍需有凭据的环境补测（§3.3 第二行）。
+
+### 3.5 真实模型路由：未执行（`0.2.2-rc.5`，2026-12-04）
+
+```bash
+export DSH_HOME=$PWD/.scratch/po-model-smoke/dsh-home
+export XDG_RUNTIME_DIR=$PWD/.scratch/po-model-smoke/run   # pnpm store 锁默认落在只读的 /run/user/0
+dsh --profile po-model-smoke --from-default-profile web --dump-config > /dev/null
+# 本会话沙箱下 `dsh plugin add` 的 pnpm store 锁打不开（/run/user/0 只读），改用 pnpm add 装本地包，
+# 再把它补进 profile 的 dsh.profile.bundles（效果等价：--dump-config 可见该插件层）
+dsh --profile po-model-smoke --port 3099 --host 127.0.0.1
+# → 带 token 跟随重定向：首页 HTTP 200
+# → GET /prompt-optimizer-plus/templates（带 Cookie）：200
+# → POST /prompt-optimizer-plus/optimize（带 Cookie，includeContext=false，中文草稿）：
+#     HTTP/1.1 200 OK，content-type: application/x-ndjson
+#     {"type":"ready"}
+#     {"type":"meta","provider":"deepseek-official","model":"deepseek-flash","route":{"source":"default"}}
+#     {"type":"error","code":"E_UPSTREAM_5XX","message":"模型服务暂时不可用。"}
+```
+
+结论：**未执行**。隔离 `DSH_HOME` 没有 provider 凭据，`meta` 之后立即 `E_UPSTREAM_5XX`，拿不到
+`delta` / `done`；`POST /cancel` 没有在飞请求可取消。默认 `~/.dsh` 的登录态在本会话不可用：沙箱把
+工作区外路径挂成只读，对 `~/.dsh` 的写入探针返回 `EROFS`，既不能建一次性 profile，也不允许读取
+凭据文件。真实正文、耗时与取消路径留待有凭据且可写默认 home 的环境补测。临时 profile、日志、
+cookie jar 与 pnpm store 已删除，工作树无残留。
 
 ## 4. 为什么「未执行」也算一条
 
