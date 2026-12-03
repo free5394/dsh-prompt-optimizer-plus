@@ -1,4 +1,4 @@
-# dsh-prompts-optimizer
+# dsh-prompt-optimizer-plus
 
 DSH（DeepSeek Harness）提示词优化相关工作的仓库，当前处于初始化阶段。
 
