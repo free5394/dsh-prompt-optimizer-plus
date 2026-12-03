@@ -47,6 +47,9 @@ const TSDOWN_CONFIG = join(REPO_ROOT, 'tsdown.config.ts')
 
 /** 预算：60 KiB，硬编码在此，无覆盖入口。 */
 const BUDGET_BYTES = 60 * 1024
+
+/** 基线的任何缺陷都指向同一条复算命令，避免让人手工填数。 */
+const HINT_RECOMPUTE = '复算：node scripts/check-client-size.mjs --measure-baseline --write'
 const GZIP_LEVEL = 9
 
 const rel = (path) => relative(REPO_ROOT, path)
@@ -65,21 +68,21 @@ function readBaseline() {
   if (!existsSync(BASELINE_FILE)) {
     fail(
       `找不到体积基线 ${rel(BASELINE_FILE)}。`,
-      '基数是「同 profile 未启用本插件时」的 gzip -9 字节数，必须实测得出，不能凭空填：' +
-        ' node scripts/check-client-size.mjs --measure-baseline --write',
+      '基数是「同 profile 未启用本插件时」的 gzip -9 字节数，必须实测得出，不能凭空填。\n' +
+        `  ${HINT_RECOMPUTE}`,
     )
   }
   let parsed
   try {
     parsed = JSON.parse(readFileSync(BASELINE_FILE, 'utf8'))
   } catch (error) {
-    fail(`体积基线 ${rel(BASELINE_FILE)} 不是合法 JSON：${error.message}`)
+    fail(`体积基线 ${rel(BASELINE_FILE)} 不是合法 JSON：${error.message}`, HINT_RECOMPUTE)
   }
   const value = parsed?.gzipBytes
   if (!Number.isInteger(value) || value < 0) {
     fail(
       `体积基线 ${rel(BASELINE_FILE)} 的 gzipBytes 必须是非负整数，实际是 ${JSON.stringify(value)}。`,
-      '复算：node scripts/check-client-size.mjs --measure-baseline --write',
+      HINT_RECOMPUTE,
     )
   }
   return value

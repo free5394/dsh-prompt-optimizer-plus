@@ -102,27 +102,33 @@ describe('体积门：相对基线增量口径（AC-0004-60）', () => {
 })
 
 describe('体积门：基线缺失与损坏必须显式失败（AC-0004-60）', () => {
+  const RECOMPUTE = '复算：node scripts/check-client-size.mjs --measure-baseline --write'
+
   it('基线文件缺失 → 失败，并给出复算命令', () => {
     const { root } = fixture({ bundleSize: 1000 })
     const { status, stderr } = runIn(root)
     expect(status).toBe(1)
     expect(stderr).toContain('client-size-baseline.json')
     expect(stderr).toContain('--measure-baseline')
+    expect(stderr).toContain(RECOMPUTE)
   })
 
-  it('基线文件不是合法 JSON → 失败并点名文件', () => {
+  it('基线文件不是合法 JSON → 失败、点名文件并给出同一复算命令', () => {
     const { root } = fixture({ bundleSize: 1000, baselineText: '{ not json' })
     const { status, stderr } = runIn(root)
     expect(status).toBe(1)
     expect(stderr).toContain('client-size-baseline.json')
+    expect(stderr).toContain('--measure-baseline')
+    expect(stderr).toContain(RECOMPUTE)
   })
 
-  it('基线缺 gzipBytes 或不是非负整数 → 失败', () => {
+  it('基线缺 gzipBytes 或不是非负整数 → 失败并给出复算命令', () => {
     for (const text of [JSON.stringify({ rawBytes: 1 }), JSON.stringify({ gzipBytes: -1 }), JSON.stringify({ gzipBytes: 1.5 }), JSON.stringify({ gzipBytes: '141' })]) {
       const { root } = fixture({ bundleSize: 1000, baselineText: text })
       const { status, stderr } = runIn(root)
       expect(status, text).toBe(1)
       expect(stderr, text).toContain('gzipBytes')
+      expect(stderr, text).toContain('--measure-baseline')
     }
   })
 
