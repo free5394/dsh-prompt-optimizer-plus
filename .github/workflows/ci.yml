@@ -23,8 +23,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      # 本仓库用 SHA-256 对象格式（git init --object-format=sha256）。checkout@v4 默认按
+      # pull_request 的合并提交 SHA 直取，在这种仓库上服务端拒绝按 SHA 取对象，报
+      # 「couldn't find remote ref <64 位 sha>」。显式按分支名取，绕开按 SHA 的取法。
       - name: 取出仓库
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref || github.ref_name }}
 
       - name: 安装 pnpm
         uses: pnpm/action-setup@v4
