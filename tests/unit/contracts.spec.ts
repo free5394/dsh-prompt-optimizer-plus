@@ -6,10 +6,11 @@
  */
 import { describe, expect, it } from 'vitest'
 
-import { CONFIG_DEFAULTS, CONFIG_RANGES } from '../../contracts/config'
+import { CONFIG_DEFAULTS, CONFIG_META, CONFIG_RANGES } from '../../contracts/config'
 import { ERROR_CODES } from '../../contracts/error-codes'
+import { EVENT_FIELDS } from '../../contracts/ndjson-events'
 import type { MetaEvent, ServerEventType } from '../../contracts/ndjson-events'
-import { ROUTES } from '../../contracts/routes'
+import { ROUTES, ROUTE_META } from '../../contracts/routes'
 
 const PRD_CONFIG_KEYS = [
   'mode',
@@ -31,9 +32,9 @@ const PRD_CONFIG_KEYS = [
 ]
 
 describe('错误码契约', () => {
-  it('覆盖 PRD §10 的 14 条，命名统一 E_ 前缀', () => {
+  it('覆盖 PRD §10 的 16 条，命名统一 E_ 前缀', () => {
     const codes = Object.keys(ERROR_CODES)
-    expect(codes).toHaveLength(14)
+    expect(codes).toHaveLength(16)
     for (const code of codes) expect(code.startsWith('E_')).toBe(true)
   })
 
@@ -89,11 +90,12 @@ describe('事件契约', () => {
       type: 'meta',
       provider: 'deepseek',
       model: 'deepseek-chat',
-      route: { source: 'fallback', degraded: true },
+      route: { source: 'fallback', degraded: true, degradedReason: 'fallback-used' },
     }
     const fallback: MetaEvent = { ...degraded, route: { source: 'settings' }, templateFallback: true }
 
     expect(degraded.route.degraded).toBe(true)
+    expect(degraded.route.degradedReason).toBe('fallback-used')
     expect(degraded.templateFallback).toBeUndefined()
     expect(fallback.templateFallback).toBe(true)
     expect(fallback.route.degraded).toBeUndefined()
@@ -109,6 +111,35 @@ describe('错误码契约', () => {
   it('只有码与状态，没有文案字段：文案归界面层', () => {
     for (const spec of Object.values(ERROR_CODES)) {
       expect(Object.keys(spec)).toEqual(['status'])
+    }
+  })
+})
+
+describe('文档生成源与契约同源', () => {
+  it('每个配置键都有设置页文案与释义，否则生成文档会缺列', () => {
+    expect(Object.keys(CONFIG_META).toSorted()).toEqual(Object.keys(CONFIG_DEFAULTS).toSorted())
+    for (const meta of Object.values(CONFIG_META)) {
+      expect(meta.label.length).toBeGreaterThan(0)
+      expect(meta.hint.length).toBeGreaterThan(0)
+    }
+  })
+
+  it('每条路由都有方法、请求体与响应体描述', () => {
+    expect(Object.keys(ROUTE_META).toSorted()).toEqual(Object.keys(ROUTES).toSorted())
+    for (const meta of Object.values(ROUTE_META)) {
+      expect(['GET', 'POST']).toContain(meta.method)
+      expect(meta.summary.length).toBeGreaterThan(0)
+    }
+  })
+
+  it('事件字段表覆盖五类事件，且文档不会漏掉新事件', () => {
+    expect(Object.keys(EVENT_FIELDS).toSorted()).toEqual(
+      ['ready', 'meta', 'delta', 'done', 'error'].toSorted(),
+    )
+    // ready 只有 type；其余事件至少一个载荷字段。
+    expect(EVENT_FIELDS.ready).toEqual([])
+    for (const type of ['meta', 'delta', 'done', 'error'] as const) {
+      expect(EVENT_FIELDS[type].length).toBeGreaterThan(0)
     }
   })
 })

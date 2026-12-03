@@ -174,55 +174,51 @@ dsh-prompt-optimizer-plus
 
 ## 7. 配置项（P0）
 
+键名、默认值、取值范围与设置页文案只有一份落点：`contracts/config.ts`，成表见
+[contracts.md](contracts.md) §4。本节只写语义，不重复列键。
+
 全部 `.volatile()`，宿主设置页热生效；profile 层可经 cordis.patch.yml `config:` 覆盖。
 
-| 键                | 类型/默认                      | 说明                                                            |
-| ---------------- | -------------------------- | ------------------------------------------------------------- |
-| mode             | string / "user"            | "system" 或 "user"，选择模板家族；设置项是唯一权威，请求体同名参数 P0 忽略               |
-| templateId       | string / ""（按 mode 取默认）    | 内置模板 id；失效时回退该 mode 默认模板并给 warning                            |
-| outputLanguage   | string / "auto"            | 输出语言 auto/zh/en；auto 按草稿 CJK 占比检测（≥20% 判 zh，否则 en，混排取多数）     |
-| useCustomModel   | boolean / false            | 开启独立优化模型                                                      |
-| provider / model | string / ""                | 独立模型对：须同时给出或同时为空，只给一个视为配置错误                                   |
-| fallbackProvider | string / ""                | 回退模型对的 provider，与 `fallbackModel` 成对                           |
-| fallbackModel    | string / ""                | 回退模型对的 model，与 `fallbackProvider` 成对；仅在主路由零产出失败时启用一次         |
-| includeContext   | boolean / true             | 携带会话近期 user 消息；路由落在非当前会话 provider 时默认 false                     |
-| temperature      | number / 0.2 (0–2)         | 低温格式化任务；模型不支持采样参数时不下发该参数                                      |
-| maxTokens        | number / 8192 (1024–32768) | 输出预算；是否包含 reasoning tokens ⚠ 待取证（M0 实测），实测前按包含处理                |
-| autoMaxTokens    | boolean / true             | 按输入长度上浮：`clamp(4096 + ceil(inputChars / 2), 4096, min(modelContext * 0.5, 32768))`；用户显式设置的 maxTokens 不被覆盖 |
-| timeoutSeconds   | number / 120 (10–600)      | 整调用截止                                                         |
-| reasoningEffort  | string / "lowest"          | lowest / session；lowest = 该模型支持的最低档，取不到则不传                    |
-| shortcutEnabled  | boolean / false            | P1 预留字段，P0 不渲染                                                |
-| debugLog         | boolean / false            | profile 层调试日志：仅记正文长度与模板 id，不落盘正文                               |
+- `mode`：`system` 或 `user`，选择模板家族；设置项是唯一权威，请求体同名参数 P0 忽略。
+- `templateId`：内置模板 id；失效时回退该 mode 的默认模板，并在 `meta.templateFallback` 标注。
+- `outputLanguage`：auto/zh/en；auto 按草稿 CJK 占比检测（≥20% 判 zh，否则 en，混排取多数）。
+- `useCustomModel` + `provider` + `model`：独立模型对，须同时给出或同时为空，只给一个视为配置错误。
+- `fallbackProvider` + `fallbackModel`：回退模型对，成对；仅在主路由零产出失败时启用一次。
+- `includeContext`：携带会话近期 user 消息；路由落在非当前会话 provider 时默认 false。
+- `temperature`：低温格式化任务；模型不支持采样参数时不下发该参数。
+- `maxTokens`：输出预算；是否包含 reasoning tokens ⚠ 待取证，实测前按包含处理。
+- `autoMaxTokens`：按输入长度上浮 `clamp(4096 + ceil(inputChars / 2), 4096, min(modelContext * 0.5, 32768))`；
+  用户显式设置的 maxTokens 不被覆盖。
+- `timeoutSeconds`：整调用截止。
+- `reasoningEffort`：lowest / session；lowest = 该模型支持的最低档，取不到则不传。
+- `shortcutEnabled`：P1 预留字段，P0 不渲染。
+- `debugLog`：profile 层调试日志，仅记正文长度与模板 id，不落盘正文。
 
 运行上限（进程级在飞 2、对比并行 3、body 256 KB、草稿 20k 字符、上下文 20 条/32k 字符）不作为用户设置暴露，仅 profile 层可调（rewriter 先例：防暴露值被写入绕过钳制）。
 
-模板语言（`templateLanguage`，zh/en）决定选用哪份模板正文，默认跟随宿主 locale、缺失回退 en；它与输出语言（`outputLanguage`）、界面语言（`uiLocale`）相互独立，不得互换使用。
+模板语言（`templateLanguage`，zh/en）决定选用哪份模板正文，默认跟随宿主 locale、缺失回退 en；
+它与输出语言（`outputLanguage`）、界面语言（`uiLocale`）相互独立，不得互换使用。
+`templateLanguage` 与 `uiLocale` 是**派生值**，不是配置键（`contracts/config.ts` 只有十六键），不设独立开关。
 
 ---
 
 ## 8. 输入输出与交互流程
 
 ### 8.1 线协议
+形状只有一份落点：三条路由、请求体、事件字段与错误码定义在 `contracts/`，成表见
+[contracts.md](contracts.md) §1–§3。本节只写语义与约束。
 
-`POST /prompt-optimizer-plus/optimize`
-
-请求：`{ draft, draftRev, includeContext?, sessionId?, provider?, model? }`
-
-- `provider` / `model` 仅供 P1 多模型对比使用；P0 忽略该字段，路由一律由设置与宿主默认决定，服务端校验并禁止客户端指定任意 provider。
+- 连接建立后先发 `{ "type": "ready" }` 作为首帧哨兵，客户端据此切到 streaming 态；它不携带内容。
+- `POST /prompt-optimizer-plus/optimize`：草稿进，NDJSON 事件流出（`meta` → `delta`* → `done` 或 `error`）。
+- `POST /prompt-optimizer-plus/cancel`：按会话取消在飞请求；命中与未命中都返回 204，不暴露在飞状态。
+- `provider` / `model` 仅供 P1 多模型对比使用；P0 忽略该字段，路由一律由设置与宿主默认决定，
+  服务端校验并禁止客户端指定任意 provider（越权返回 `E_PROVIDER_OVERRIDE`）。
 - `mode` / `templateId` / `outputLanguage` 以设置为准，P0 不进请求体。
-
-响应：NDJSON 事件流
-
-- `{type:"meta", provider, model, route:{source:"settings"|"default"|"fallback", degraded?, omittedParams?}, warning?}`
-- `{type:"delta", text}` × N
-- `{type:"done", usage?:{promptTokens?, completionTokens?}, elapsedMs}`
-- `{type:"error", code, message}`
-
-`usage` 字段缺失表示 provider 未报告（界面显示「未提供」，不补 0）；中途失败必须走 `error` 事件，不呈现为截断的假成功。
-
-`GET /prompt-optimizer-plus/models`：可路由模型清单，形状 `{ provider, model, label, capabilities:{ text, reasoning } }[]`；会话可能选着图像模型，面板需自行选择（polish 先例）。
-
-`GET /prompt-optimizer-plus/templates`：模板元数据 `{ id, family, name:{zh,en}, default }[]`，不含模板正文。
+- `usage` 字段缺失表示 provider 未报告（界面显示「未提供」，不补 0）；中途失败必须走 `error` 事件，
+  不呈现为截断的假成功；非 200 时响应体仍是单行 `error` 事件，不另造错误体类型。
+- `GET /prompt-optimizer-plus/models`（可路由模型清单，会话可能选中图像模型时面板需要它）**M0/M1 不实现**，
+  是否保留与形状由规格 0003 的未决问题收口；在此之前面板只能靠 `meta.route.degraded` 提示。
+- `GET /prompt-optimizer-plus/templates`：模板元数据，不含正文。
 
 ### 8.2 交互状态机
 
@@ -276,28 +272,14 @@ dsh-prompt-optimizer-plus
 | 模型返回 tool-call | 归一化层拒绝并报 E_EMPTY_OUTPUT，不把工具调用当正文 |
 | 并发超限 | 429 不排队（Y1X1n 先例：排队只会让额度消耗更晚爆发） |
 | 模板渲染失败 | TemplateValidationError → E_TEMPLATE_INVALID，文案指明模板 id |
-| 模板 id 失效 | 回退该 mode 默认模板，`meta.warning` 提示，不报错 |
+| 模板 id 失效 | 回退该 mode 默认模板，`meta.templateFallback` 标注，不报错 |
 | 信任栅栏拒绝 | E_TRUST_REJECTED 直返，不消耗模型调用 |
 | 插件加载失败 | 硬依赖仅 llm；软依赖缺席逐功能降级并 logger.warn 一次性告警 |
 
-**错误码表**（实现与契约测试共用，文案随 `uiLocale` 输出 zh，缺失语言回退 en）：
-
-| code | HTTP | 场景 | 文案要点 |
-| --- | --- | --- | --- |
-| E_DRAFT_EMPTY | 400 | 草稿为空 | 请先输入草稿 |
-| E_DRAFT_TOO_LONG | 413 | 草稿 > 20k 字符 | 草稿过长，请精简后再试 |
-| E_BODY_TOO_LARGE | 413 | 请求体 > 256 KB | 请求过大 |
-| E_TRUST_REJECTED | 401/403 | 信任栅栏拒绝 | 请求来源不受信任 |
-| E_NO_ROUTE | 503 | 无可用模型 | 请先在设置中配置模型 |
-| E_CONTEXT_TOO_LONG | 413 | 草稿 + 上下文超模型窗口 | 上下文过长，请减少携带条数 |
-| E_TEMPLATE_INVALID | 500 | 模板渲染失败 | 模板配置有误（含模板 id） |
-| E_PROVIDER_AUTH | 502 | 上游 401/403 | 模型凭据无效或过期 |
-| E_RATE_LIMIT | 429 | 上游 429 | 请求过于频繁，请稍后再试 |
-| E_CONCURRENCY | 429 | 进程级在飞超限 | 同时进行的优化过多，请等待当前请求结束 |
-| E_UPSTREAM_5XX | 502 | 上游 5xx | 模型服务暂时不可用 |
-| E_TIMEOUT | 504 | 整调用超时 | 优化超时 |
-| E_CANCELLED | 499 | 用户取消 | 已取消 |
-| E_EMPTY_OUTPUT | 502 | 空产出 / 纯推理无正文 / tool-call | 模型未产出正文，建议提高 maxTokens 或换模型 |
+**错误码表**：码与 HTTP 状态只有一份落点，见 [contracts.md](contracts.md) §1（16 条）。
+面向用户的文案随 `uiLocale` 输出，缺失语言回退 en，按 `code` 查 `locale/*.json`（规格 0005）。
+P0 校验族新增两条：`E_BAD_REQUEST`（请求体不可解析或缺必填字段）、
+`E_PROVIDER_OVERRIDE`（请求体指定 provider/model 越权）。
 
 日志：走宿主 `ctx.logger`；默认仅记录请求 id、路由、耗时、错误码，**不记录草稿与结果正文**；调试开关 `debugLog`（profile 层，默认 false）开启后可记录正文长度与模板 id，仍不落盘正文。零遥测。
 

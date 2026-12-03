@@ -17,6 +17,34 @@ export const ROUTES = {
 
 export type RouteName = keyof typeof ROUTES
 
+/**
+ * 每条形参（方法、请求体、响应体的一句话）。docs/dev/contracts.md 由本表生成；
+ * 响应体的细粒度形状与状态码属规格 0003，这里只写能确定的那一层。
+ */
+export const ROUTE_META = {
+  optimize: {
+    method: 'POST',
+    request: 'OptimizeRequest',
+    response: 'NDJSON 事件流（见 ndjson-events.ts）',
+    summary: '优化草稿，边产边出',
+  },
+  cancel: {
+    method: 'POST',
+    request: 'CancelRequest',
+    response: '规格 0003 定稿',
+    summary: '按会话取消在飞请求',
+  },
+  templates: {
+    method: 'GET',
+    request: '无',
+    response: 'TemplatesResponse',
+    summary: '模板元数据，不含正文',
+  },
+} as const satisfies Record<
+  RouteName,
+  { method: 'GET' | 'POST'; request: string; response: string; summary: string }
+>
+
 /** 模板家族与 vendor 清单里的三家族一一对应。 */
 export type TemplateFamily = 'optimize' | 'user-optimize' | 'iterate'
 

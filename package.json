@@ -43,6 +43,7 @@
     "contracts",
     "vendor",
     "scripts",
+    "pack",
     "locale",
     "icon.svg",
     "cordis.patch.yml",
@@ -52,10 +53,11 @@
     ".oxlintrc.json",
     "docs/adr",
     "docs/dev/vendor-manifest.md",
+    "docs/dev/contracts.md",
+    "CHANGELOG.md",
     "LICENSE",
     "NOTICE",
-    "README.md",
-    "pnpm-lock.yaml"
+    "README.md"
   ],
   "scripts": {
     "build": "tsdown",
@@ -64,10 +66,12 @@
     "test": "vitest run",
     "check:vendor": "node scripts/sync-upstream.mjs --check",
     "sync-manifest": "node scripts/sync-upstream.mjs --manifest --from .scratch/prompt-optimizer",
-    "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm check:size && pnpm check:vendor",
-    "check:licenses": "node scripts/gate-pending.mjs licenses",
-    "check:contracts": "node scripts/gate-pending.mjs contracts",
-    "check:size": "node scripts/check-client-size.mjs"
+    "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm check:size && pnpm check:vendor && pnpm check:licenses && pnpm check:contracts",
+    "check:licenses": "node scripts/check-licenses.mjs",
+    "gen:contracts": "node --experimental-strip-types --no-warnings scripts/gen-contracts-doc.mjs",
+    "check:contracts": "node --experimental-strip-types --no-warnings scripts/gen-contracts-doc.mjs --check",
+    "check:size": "node scripts/check-client-size.mjs",
+    "prepack": "node scripts/stage-pack.mjs"
   },
   "dependencies": {
     "@deepseek-ai/schemastery": "~3.19.0",
@@ -91,7 +95,8 @@
       "immediately": true,
       "inject": [
         "@deepseek-ai/dsh-client-ui-conversation",
-        "@deepseek-ai/dsh-client-ui-slots"
+        "@deepseek-ai/dsh-client-ui-slots",
+        "@deepseek-ai/dsh-client-locale"
       ],
       "external": [
         "react",
