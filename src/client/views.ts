@@ -100,9 +100,11 @@ export function buildDockView(input: {
   if (snapshot?.notice !== undefined) notices.push(t(`notice.${snapshot.notice}`))
 
   const usage = snapshot?.done?.usage
-  const promptLabel = usage?.promptTokens === undefined ? t('ui.usageMissing') : String(usage.promptTokens)
+  // 契约 UsageCell = number | null：null 与缺字段都渲染「未提供」，真报 0 仍渲染 0。
+  const promptLabel =
+    typeof usage?.promptTokens === 'number' ? String(usage.promptTokens) : t('ui.usageMissing')
   const completionLabel =
-    usage?.completionTokens === undefined ? t('ui.usageMissing') : String(usage.completionTokens)
+    typeof usage?.completionTokens === 'number' ? String(usage.completionTokens) : t('ui.usageMissing')
 
   const modelName = meta?.model
   const elapsedLabel =

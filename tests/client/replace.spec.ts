@@ -12,8 +12,8 @@ import {
   driveToPreview,
 } from './harness'
 
-describe('替换', () => {
-  it('AC-0004-29 draftRev 未变：setDraft 恰一次，内容为结果正文', async () => {
+describe('写回与确认', () => {
+  it('AC-0004-29 替换：draftRev 未变时 setDraft 恰一次，内容为结果正文', async () => {
     const stub = createFetchStub()
     const controller = createController({ fetch: stub.fetch })
     const input = createInputFixture()
@@ -28,7 +28,7 @@ describe('替换', () => {
     controller.dispose()
   })
 
-  it('AC-0004-30 替换成功后原草稿入栈，相位 applied', async () => {
+  it('AC-0004-30 替换：成功后原草稿入栈，相位为已应用', async () => {
     const stub = createFetchStub()
     const controller = createController({ fetch: stub.fetch })
     const input = createInputFixture('原始草稿')
@@ -45,7 +45,7 @@ describe('替换', () => {
     controller.dispose()
   })
 
-  it('AC-0004-31 draftRev 已变：二次确认前 setDraft 计数为 0', async () => {
+  it('AC-0004-31 冲突：draftRev 已变时二次确认前 setDraft 计数为 0', async () => {
     const stub = createFetchStub()
     const controller = createController({ fetch: stub.fetch })
     const input = createInputFixture()
@@ -71,7 +71,7 @@ describe('替换', () => {
     controller.dispose()
   })
 
-  it('AC-0004-32 确认后写回并入栈；取消则停留 preview、草稿不变', async () => {
+  it('AC-0004-32 冲突：确认后写回并入栈；放弃确认则停留 preview、不写草稿', async () => {
     const stub = createFetchStub()
     const controller = createController({ fetch: stub.fetch })
     const input = createInputFixture()

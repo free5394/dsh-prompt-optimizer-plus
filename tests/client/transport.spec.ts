@@ -20,8 +20,8 @@ import {
 } from './harness'
 import { buildDockView } from '../../src/client/views'
 
-describe('请求与流解析', () => {
-  it('AC-0004-55 请求体只含四键，不含 provider/model', async () => {
+describe('请求与响应', () => {
+  it('AC-0004-55 请求体：只含四键，不含 provider/model', async () => {
     const stub = createFetchStub()
     const controller = createController({ fetch: stub.fetch })
     const input = createInputFixture()
@@ -42,7 +42,7 @@ describe('请求与流解析', () => {
     controller.dispose()
   })
 
-  it('AC-0004-56 单行 JSON 解析失败 → error 态、提示 stream-broken、不进码表', async () => {
+  it('AC-0004-56 流解析：单行 JSON 解析失败 → error 态、提示 stream-broken、不进码表', async () => {
     const stub = createFetchStub()
     const controller = createController({ fetch: stub.fetch })
     const input = createInputFixture()
@@ -69,7 +69,7 @@ describe('请求与流解析', () => {
     controller.dispose()
   })
 
-  it('AC-0004-56 半行（无换行）收尾也按解析失败处理', async () => {
+  it('AC-0004-56 流解析：半行（无换行）收尾也按解析失败处理', async () => {
     const stream = new ControlledStream()
     stream.push('{"type":"delta","text":"半截"}')
     stream.close()
@@ -78,7 +78,7 @@ describe('请求与流解析', () => {
       .rejects.toBeInstanceOf(StreamParseError)
   })
 
-  it('AC-0004-56 非 2xx 响应按网络失败处理，草稿不动', async () => {
+  it('AC-0004-56 流解析：非 2xx 响应按网络失败处理，不写草稿', async () => {
     const stub = createFetchStub({ optimizeStatus: 503 })
     const controller = createController({ fetch: stub.fetch })
     const input = createInputFixture()
@@ -90,7 +90,7 @@ describe('请求与流解析', () => {
     controller.dispose()
   })
 
-  it('AC-0004-59 只向 optimize / cancel / templates 三条路由发请求', async () => {
+  it('AC-0004-59 零遥测：只向 optimize / cancel / templates 三条路由发请求', async () => {
     const stub = createFetchStub()
     const controller = createController({ fetch: stub.fetch })
     const input = createInputFixture()
@@ -110,7 +110,7 @@ describe('请求与流解析', () => {
     controller.dispose()
   })
 
-  it('NDJSON 空行丢弃、未知事件忽略、分片行可拼接', async () => {
+  it('NDJSON：空行跳过、未知事件忽略、分片行可拼接', async () => {
     const stream = new ControlledStream()
     const events: string[] = []
     const pending = readNdjson({ ok: true, status: 200, body: stream }, (event) => {

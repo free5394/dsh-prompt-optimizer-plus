@@ -38,8 +38,8 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('槽位注册', () => {
-  it('AC-0004-01 两个槽位各注册一次，id 唯一、order 10', () => {
+describe('注册元数据', () => {
+  it('AC-0004-01 槽位：两个槽位各注册一次，id 唯一、order 10', () => {
     const { slots, captured } = createSlotsSpy()
     registerSlots(slots)
 
@@ -61,7 +61,7 @@ describe('槽位注册', () => {
     expect(BUTTON_SLOT.name).not.toBe(DOCK_SLOT.name)
   })
 
-  it('AC-0004-02 注册项不声明自定义 props，组件只消费宿主标准会话 props', () => {
+  it('AC-0004-02 槽位：注册项不声明自定义 props，组件只消费宿主标准会话 props', () => {
     const { slots, captured } = createSlotsSpy()
     registerSlots(slots)
 

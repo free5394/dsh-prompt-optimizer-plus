@@ -76,7 +76,6 @@ export class ClientController {
   private abort: AbortController | undefined
   private runTask: Promise<void> = Promise.resolve()
   private readonly startedAt = new Map<number, number>()
-  private lastInput: InputFace | undefined
   private appliedText: string | undefined
   private appliedRev: number | undefined
   private pendingWrite = false
@@ -162,7 +161,6 @@ export class ClientController {
 
   /** 点 ✨：先过六种守卫，拒绝时绝不发请求（AC-0004-11）。 */
   optimize(input: InputFace, options: StartOptions = {}): GuardVerdict {
-    this.lastInput = input
     const verdict = this.canOptimize(input)
     if (!verdict.ok) {
       this.notify()
@@ -326,10 +324,13 @@ export class ClientController {
     const top = this.undoStack.top()
     if (top === undefined) return
     if (snapshot !== undefined && snapshot.phase !== 'applied' && snapshot.phase !== 'idle') return
+    // 内存优先；刷新后内存为空，回落到条目里持久化的写回快照（AC-0004-40）。
+    const appliedText = this.appliedText ?? top.appliedText
+    const appliedRev = this.appliedRev ?? top.appliedRev
     const clean =
-      this.appliedText !== undefined &&
-      input.draft === this.appliedText &&
-      (this.appliedRev === undefined || input.draftRev === this.appliedRev)
+      appliedText !== undefined &&
+      input.draft === appliedText &&
+      (appliedRev === undefined || input.draftRev === appliedRev)
     if (!clean) {
       this.pendingConfirm = { kind: 'undo', rev: input.draftRev }
       this.notify()
@@ -365,7 +366,6 @@ export class ClientController {
    * - 替换写回落地后回填 appliedRev，并复核是否被再次覆盖（§6 风险②）。
    */
   syncInput(input: InputFace): void {
-    this.lastInput = input
     const snapshot = this.snapshot
     if (snapshot === undefined) return
     if (snapshot.phase === 'preview') {
@@ -383,7 +383,7 @@ export class ClientController {
       if (input.draft === this.appliedText) {
         this.pendingWrite = false
         this.appliedRev = input.draftRev
-        this.undoStack.updateTopRevision(input.draftRev)
+        this.undoStack.updateTopApplied(input.draft, input.draftRev)
         this.notify()
         return
       }
@@ -495,13 +495,6 @@ export class ClientController {
       this.notify()
       return
     }
-    if (this.lastInput !== undefined && this.lastInput.draft !== snapshot.draftAtStart) {
-      snapshot.phase = 'idle'
-      snapshot.text = ''
-      snapshot.notice = 'draft-changed'
-      this.notify()
-      return
-    }
     snapshot.phase = 'preview'
     snapshot.text = snapshot.text.trim()
     snapshot.done = event
@@ -512,17 +505,18 @@ export class ClientController {
     const snapshot = this.snapshot
     if (snapshot === undefined) return
     this.pendingConfirm = null
+    const text = snapshot.text
     this.undoStack.push({
       seq: snapshot.seq,
       sessionId: this.sessionId,
       draft: input.draft,
       draftRev: input.draftRev,
       replacedAt: this.now(),
+      appliedText: text,
     })
     if (this.undoStack.isDegraded() && snapshot.notice === undefined) {
       snapshot.notice = 'storage-unavailable'
     }
-    const text = snapshot.text
     snapshot.phase = 'applied'
     this.appliedText = text
     this.appliedRev = undefined

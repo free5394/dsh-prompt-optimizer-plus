@@ -75,6 +75,13 @@ export interface UndoEntry {
   draft: string
   draftRev: number
   replacedAt: number
+  /**
+   * 替换写回后的结果正文。与 appliedRev 一起持久化：刷新后据此判断草稿是否
+   * 仍停在替换结果上，是则直接撤回、不再弹二次确认（AC-0004-40）。
+   */
+  appliedText?: string
+  /** 替换写回落地后观察到的草稿 revision；未观察到时为 undefined。 */
+  appliedRev?: number
 }
 
 /** 撤回栈的持久化形状。 */

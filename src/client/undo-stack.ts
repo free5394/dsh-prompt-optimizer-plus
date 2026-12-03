@@ -90,12 +90,13 @@ export class UndoStack {
     this.persist()
   }
 
-  /** 回填栈顶的 draftRev（替换写回后观察到真实 rev 时用）。 */
-  updateTopRevision(revision: number): void {
+  /** 回填栈顶「写回后」的正文与 draftRev（刷新后可直接撤回，AC-0004-40）。 */
+  updateTopApplied(text: string, revision: number): void {
     const top = this.top()
     if (top === undefined) return
-    if (top.draftRev === revision) return
-    top.draftRev = revision
+    if (top.appliedText === text && top.appliedRev === revision) return
+    top.appliedText = text
+    top.appliedRev = revision
     this.persist()
   }
 
@@ -141,12 +142,16 @@ export class UndoStack {
   private isValidEntry(value: unknown): value is UndoEntry {
     if (typeof value !== 'object' || value === null) return false
     const entry = value as Record<string, unknown>
+    const appliedText = entry['appliedText']
+    const appliedRev = entry['appliedRev']
     return (
       typeof entry['seq'] === 'number' &&
       typeof entry['sessionId'] === 'string' &&
       typeof entry['draft'] === 'string' &&
       typeof entry['draftRev'] === 'number' &&
       typeof entry['replacedAt'] === 'number' &&
+      (appliedText === undefined || typeof appliedText === 'string') &&
+      (appliedRev === undefined || typeof appliedRev === 'number') &&
       entry['sessionId'] === this.sessionId
     )
   }

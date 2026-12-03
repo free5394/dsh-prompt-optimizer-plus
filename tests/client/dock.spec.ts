@@ -16,8 +16,8 @@ import {
   zhT,
 } from './harness'
 
-describe('结果坞', () => {
-  it('AC-0004-15 streaming 中触发键禁用，tooltip 为「优化进行中」', () => {
+describe('坞视图', () => {
+  it('AC-0004-15 在飞：streaming 中触发键禁用，tooltip 为「优化进行中」', () => {
     const stub = createFetchStub()
     const controller = createController({ fetch: stub.fetch })
     const input = createInputFixture()
@@ -36,7 +36,7 @@ describe('结果坞', () => {
     controller.dispose()
   })
 
-  it('AC-0004-16 streaming 中 submit() 调用次数为 0', async () => {
+  it('AC-0004-16 在飞：streaming 中 submit() 调用次数为 0', async () => {
     const stub = createFetchStub()
     const controller = createController({ fetch: stub.fetch })
     const input = createInputFixture()
@@ -52,7 +52,7 @@ describe('结果坞', () => {
     controller.dispose()
   })
 
-  it('AC-0004-23 usage 缺字段时渲染「未提供」，且不出现 0', async () => {
+  it('AC-0004-23 用量：usage 缺字段时渲染「未提供」，且不出现 0', async () => {
     const stub = createFetchStub()
     const controller = createController({ fetch: stub.fetch })
     const input = createInputFixture()
@@ -72,10 +72,28 @@ describe('结果坞', () => {
     expect(view.promptLabel).toBe('未提供')
     expect(view.completionLabel).toBe('未提供')
     expect([view.promptLabel, view.completionLabel]).not.toContain('0')
+
+    // 契约 UsageCell = number | null：provider 显式传 null 也渲染「未提供」，不能渲染字符串 null。
+    const snapshot = controller.getSnapshot()
+    if (snapshot === undefined) throw new Error('没有快照')
+    const nullSnapshot = {
+      ...snapshot,
+      done: { type: 'done', elapsedMs: 1, usage: { promptTokens: null, completionTokens: null } },
+    } as unknown as typeof snapshot
+    const nullView = buildDockView({
+      snapshot: nullSnapshot,
+      undoCount: 0,
+      confirm: null,
+      elapsedMs: controller.elapsedMs(),
+      t: zhT,
+    })
+    expect(nullView.promptLabel).toBe('未提供')
+    expect(nullView.completionLabel).toBe('未提供')
+    expect([nullView.promptLabel, nullView.completionLabel]).not.toContain('null')
     controller.dispose()
   })
 
-  it('AC-0004-24 只报一半：另一格仍是「未提供」', async () => {
+  it('AC-0004-24 用量：只报一半时另一格仍是「未提供」', async () => {
     const stub = createFetchStub()
     const controller = createController({ fetch: stub.fetch })
     const input = createInputFixture()
@@ -102,7 +120,7 @@ describe('结果坞', () => {
     controller.dispose()
   })
 
-  it('AC-0004-25 provider 主动报 0 时渲染 0，不补成「未提供」', async () => {
+  it('AC-0004-25 用量：provider 主动报 0 时渲染 0，不补成「未提供」', async () => {
     const stub = createFetchStub()
     const controller = createController({ fetch: stub.fetch })
     const input = createInputFixture()
@@ -127,7 +145,7 @@ describe('结果坞', () => {
     controller.dispose()
   })
 
-  it('AC-0004-26 头部显示模型名与 elapsedMs（毫秒）', async () => {
+  it('AC-0004-26 用量：头部显示模型名与 elapsedMs（毫秒）', async () => {
     const stub = createFetchStub()
     const controller = createController({ fetch: stub.fetch })
     const input = createInputFixture()
@@ -160,7 +178,7 @@ describe('结果坞', () => {
     controller.dispose()
   })
 
-  it('AC-0004-27 templateFallback 提示称「模板回落」，不称「降级」', async () => {
+  it('AC-0004-27 模板回落：templateFallback 的提示用词', async () => {
     const stub = createFetchStub()
     const controller = createController({ fetch: stub.fetch })
     const input = createInputFixture()
@@ -191,7 +209,7 @@ describe('结果坞', () => {
     controller.dispose()
   })
 
-  it('AC-0004-28 route.degraded 提示「已改用 X」，与「模板回落」不同', () => {
+  it('AC-0004-28 降级：route.degraded 提示「已改用 X」，措辞与回落提示不同', () => {
     const stub = createFetchStub()
     const controller = createController({ fetch: stub.fetch })
     const input = createInputFixture()
@@ -219,7 +237,7 @@ describe('结果坞', () => {
     controller.dispose()
   })
 
-  it('AC-0004-48 复制写剪贴板：成功有可判定结果并提示已复制', async () => {
+  it('AC-0004-48 复制：写剪贴板成功有可判定结果并提示已复制', async () => {
     const written: string[] = []
     const stub = createFetchStub()
     const controller = createController({
@@ -246,7 +264,7 @@ describe('结果坞', () => {
     controller.dispose()
   })
 
-  it('AC-0004-49 剪贴板拒绝：提示 copy-failed，停留 preview', async () => {
+  it('AC-0004-49 复制：剪贴板拒绝时提示 copy-failed，停留 preview', async () => {
     const stub = createFetchStub()
     const controller = createController({
       fetch: stub.fetch,
@@ -272,7 +290,7 @@ describe('结果坞', () => {
     controller.dispose()
   })
 
-  it('AC-0004-50 丢弃清空坞、回 idle，草稿不变', async () => {
+  it('AC-0004-50 丢弃：清空坞、回 idle，不写草稿', async () => {
     const stub = createFetchStub()
     const controller = createController({ fetch: stub.fetch })
     const input = createInputFixture()

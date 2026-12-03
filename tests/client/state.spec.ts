@@ -19,8 +19,8 @@ import {
   zhT,
 } from './harness'
 
-describe('五态状态机与流式拼接', () => {
-  it('AC-0004-13 ready 立即进入 streaming，不等 delta', async () => {
+describe('五态迁移与增量拼接', () => {
+  it('AC-0004-13 状态机：ready 立即进入 streaming，不等 delta', async () => {
     const stub = createFetchStub()
     const controller = createController({ fetch: stub.fetch })
     const input = createInputFixture()
@@ -35,7 +35,7 @@ describe('五态状态机与流式拼接', () => {
     controller.dispose()
   })
 
-  it('AC-0004-14 delta 按到达顺序拼接，跨分片的半行不丢段', async () => {
+  it('AC-0004-14 流式：delta 按到达顺序拼接，跨分片的半行不丢段', async () => {
     const stub = createFetchStub()
     const controller = createController({ fetch: stub.fetch })
     const input = createInputFixture()
@@ -51,7 +51,7 @@ describe('五态状态机与流式拼接', () => {
     controller.dispose()
   })
 
-  it('AC-0004-20 done 且正文非空 → preview，正文与 done 一致', async () => {
+  it('AC-0004-20 状态机：done 且正文非空 → preview，正文与 done 一致', async () => {
     const stub = createFetchStub()
     const controller = createController({ fetch: stub.fetch })
     const input = createInputFixture()
@@ -67,7 +67,7 @@ describe('五态状态机与流式拼接', () => {
     controller.dispose()
   })
 
-  it('AC-0004-21 done 但正文为空/纯空白 → error + E_EMPTY_OUTPUT', async () => {
+  it('AC-0004-21 空产出：done 但正文为空/纯空白 → error + E_EMPTY_OUTPUT', async () => {
     const stub = createFetchStub()
     const controller = createController({ fetch: stub.fetch })
     const input = createInputFixture()
@@ -89,7 +89,7 @@ describe('五态状态机与流式拼接', () => {
     controller.dispose()
   })
 
-  it('AC-0004-22 error 事件 → error 态，码与文案对表', async () => {
+  it('AC-0004-22 错误：error 事件 → error 态，码与文案对表', async () => {
     const stub = createFetchStub()
     const controller = createController({ fetch: stub.fetch })
     const input = createInputFixture()
@@ -114,7 +114,7 @@ describe('五态状态机与流式拼接', () => {
     controller.dispose()
   })
 
-  it('AC-0004-17 取消后正文清空、坞无残留、草稿不变', async () => {
+  it('AC-0004-17 取消：正文清空、坞无残留、不写草稿', async () => {
     const stub = createFetchStub()
     const controller = createController({ fetch: stub.fetch })
     const input = createInputFixture()
@@ -143,7 +143,7 @@ describe('五态状态机与流式拼接', () => {
     controller.dispose()
   })
 
-  it('AC-0004-18 取消后进入 error 态，码为 E_CANCELLED', async () => {
+  it('AC-0004-18 取消：进入 error 态，码为 E_CANCELLED', async () => {
     const stub = createFetchStub()
     const controller = createController({ fetch: stub.fetch })
     const input = createInputFixture()
@@ -156,7 +156,7 @@ describe('五态状态机与流式拼接', () => {
     controller.dispose()
   })
 
-  it('AC-0004-19 取消后迟到的 delta 不渲染、不改相位', async () => {
+  it('AC-0004-19 取消：迟到的 delta 不渲染、不改相位', async () => {
     const stub = createFetchStub()
     const controller = createController({ fetch: stub.fetch })
     const input = createInputFixture()
@@ -174,7 +174,7 @@ describe('五态状态机与流式拼接', () => {
     controller.dispose()
   })
 
-  it('AC-0004-44 preview 中草稿被外部修改 → idle + 「草稿已变化」', async () => {
+  it('AC-0004-44 外部修改：preview 中草稿被改 → idle + 「草稿已变化」', async () => {
     const stub = createFetchStub()
     const controller = createController({ fetch: stub.fetch })
     const input = createInputFixture()
@@ -193,7 +193,7 @@ describe('五态状态机与流式拼接', () => {
     controller.dispose()
   })
 
-  it('AC-0004-45 外部修改路径 setDraft 0 次，草稿保持对方值', () => {
+  it('AC-0004-45 外部修改：setDraft 0 次，草稿保持对方值', () => {
     const stub = createFetchStub()
     const controller = createController({ fetch: stub.fetch })
     const input = createInputFixture()
@@ -214,7 +214,7 @@ describe('五态状态机与流式拼接', () => {
     controller.dispose()
   })
 
-  it('AC-0004-46 applied 后编辑草稿 → idle，撤回栈保留且撤回条可见', async () => {
+  it('AC-0004-46 applied：编辑草稿 → idle，栈保留、还原入口可见', async () => {
     const stub = createFetchStub()
     const controller = createController({ fetch: stub.fetch })
     const input = createInputFixture()
@@ -243,7 +243,7 @@ describe('五态状态机与流式拼接', () => {
     controller.dispose()
   })
 
-  it('AC-0004-47 applied 后发送（草稿被宿主清空）→ idle，撤回栈保留', async () => {
+  it('AC-0004-47 applied：发送（草稿被宿主清空）→ idle，栈保留', async () => {
     const stub = createFetchStub()
     const controller = createController({ fetch: stub.fetch })
     const input = createInputFixture()
@@ -263,7 +263,7 @@ describe('五态状态机与流式拼接', () => {
     controller.dispose()
   })
 
-  it('AC-0004-51 重新生成回 streaming：旧流 abort、seq+1', async () => {
+  it('AC-0004-51 重新生成：回 streaming，旧流 abort、seq+1', async () => {
     const stub = createFetchStub()
     const controller = createController({ fetch: stub.fetch })
     const input = createInputFixture()
@@ -283,7 +283,7 @@ describe('五态状态机与流式拼接', () => {
     controller.dispose()
   })
 
-  it('AC-0004-52 error 态重试复用发起时快照，不重读设置', async () => {
+  it('AC-0004-52 重试：复用发起时快照，不重读设置', async () => {
     const stub = createFetchStub()
     let includeContext = true
     const controller = createController({
@@ -311,7 +311,7 @@ describe('五态状态机与流式拼接', () => {
     controller.dispose()
   })
 
-  it('AC-0004-53 重试时草稿已变，坞注明按发起时草稿重试', async () => {
+  it('AC-0004-53 重试：草稿已变时坞注明按发起时草稿重试', async () => {
     const stub = createFetchStub()
     const controller = createController({ fetch: stub.fetch })
     const input = createInputFixture()
@@ -337,7 +337,7 @@ describe('五态状态机与流式拼接', () => {
     controller.dispose()
   })
 
-  it('AC-0004-54 16 个错误码、网络失败、解析失败：草稿均不变', async () => {
+  it('AC-0004-54 草稿不变：全部 16 个码、网络失败、解析失败都不写草稿', async () => {
     for (const code of Object.keys(ERROR_CODES)) {
       const stub = createFetchStub()
       const controller = createController({ fetch: stub.fetch })

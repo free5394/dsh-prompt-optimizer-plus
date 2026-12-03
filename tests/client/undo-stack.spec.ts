@@ -26,8 +26,8 @@ function entry(seq: number, draft = `草稿-${seq}`, replacedAt = NOW): UndoEntr
   return { seq, sessionId: 'session-test', draft, draftRev: seq, replacedAt }
 }
 
-describe('撤回栈', () => {
-  it('AC-0004-33 栈上限 10：第 11 次入栈丢最旧', () => {
+describe('草稿还原与存储', () => {
+  it('AC-0004-33 撤回栈：上限 10，第 11 次入栈丢最旧', () => {
     const stack = new UndoStack({ sessionId: 'session-test', storage: createMemoryStorage(), now: () => NOW })
     for (let index = 1; index <= 11; index += 1) stack.push(entry(index))
     const entries = stack.list()
@@ -36,7 +36,7 @@ describe('撤回栈', () => {
     expect(stack.top()?.seq).toBe(11)
   })
 
-  it('AC-0004-34 单条超过 20000 码点不入栈、不抛错，栈长不变', () => {
+  it('AC-0004-34 撤回栈：单条超过 20000 码点不入栈、不抛错', () => {
     const stack = new UndoStack({ sessionId: 'session-test', storage: createMemoryStorage(), now: () => NOW })
     stack.push(entry(1, 'ok'))
     expect(() => stack.push(entry(2, 'x'.repeat(20001)))).not.toThrow()
@@ -44,7 +44,7 @@ describe('撤回栈', () => {
     expect(stack.top()?.seq).toBe(1)
   })
 
-  it('AC-0004-35 撤回还原草稿、出栈一条、相位回 idle', async () => {
+  it('AC-0004-35 撤回：还原草稿、出栈一条、相位回 idle', async () => {
     const stub = createFetchStub()
     const controller = createController({ fetch: stub.fetch })
     const input = createInputFixture('原草稿')
@@ -62,7 +62,7 @@ describe('撤回栈', () => {
     controller.dispose()
   })
 
-  it('AC-0004-36 撤回前 draftRev 不一致：需二次确认，否则不还原', async () => {
+  it('AC-0004-36 撤回冲突：draftRev 不一致需二次确认，否则不还原', async () => {
     const stub = createFetchStub()
     const controller = createController({ fetch: stub.fetch })
     const input = createInputFixture('原草稿')
@@ -89,7 +89,7 @@ describe('撤回栈', () => {
     controller.dispose()
   })
 
-  it('AC-0004-37 栈空不渲染撤回条', () => {
+  it('AC-0004-37 撤回条：栈空时不渲染', () => {
     const view = buildDockView({
       snapshot: { seq: 1, sessionId: 's', phase: 'applied', draftAtStart: 'a', draftRevAtStart: 1, includeContext: true, text: '' },
       undoCount: 0,
@@ -101,7 +101,7 @@ describe('撤回栈', () => {
     expect(view.undoLabel).toBe(t('ui.undo'))
   })
 
-  it('AC-0004-38 两个 sessionId 的栈互不可见、互不覆盖', () => {
+  it('AC-0004-38 会话隔离：两个 sessionId 的栈互不可见、互不覆盖', () => {
     const storage = createMemoryStorage()
     const a = new UndoStack({ sessionId: 'session-a', storage, now: () => NOW })
     const b = new UndoStack({ sessionId: 'session-b', storage, now: () => NOW })
@@ -114,7 +114,7 @@ describe('撤回栈', () => {
     expect(b.list().map((item) => item.seq)).toEqual([2])
   })
 
-  it('AC-0004-39 写入键为 dsh-prompt-optimizer.undo.v1:<sid>', () => {
+  it('AC-0004-39 持久化：写入键为 dsh-prompt-optimizer.undo.v1:<sid>', () => {
     const storage = createMemoryStorage()
     const stack = new UndoStack({ sessionId: 'session-42', storage, now: () => NOW })
     stack.push({ ...entry(1), sessionId: 'session-42' })
@@ -125,24 +125,65 @@ describe('撤回栈', () => {
     expect(payload.entries.length).toBe(1)
   })
 
-  it('AC-0004-40 10 分钟内重载：栈内容与顺序一致，可撤回', () => {
+  it('AC-0004-40 持久化：10 分钟内重载后草稿未变时直接还原', async () => {
+    // 栈内容与顺序在重载后保持一致。
+    const orderStorage = createMemoryStorage()
+    const order = new UndoStack({ sessionId: 'session-test', storage: orderStorage, now: () => NOW })
+    order.push(entry(1, '第一份'))
+    order.push(entry(2, '第二份'))
+    const orderReloaded = new UndoStack({
+      sessionId: 'session-test',
+      storage: orderStorage,
+      now: () => NOW + 1000,
+    })
+    expect(orderReloaded.list().map((item) => item.draft)).toEqual(['第一份', '第二份'])
+    expect(orderReloaded.top()?.draft).toBe('第二份')
+
+    // 写回快照随条目持久化：刷新后草稿仍停在结果上 → 直接还原，不弹二次确认。
     const storage = createMemoryStorage()
-    const first = new UndoStack({ sessionId: 'session-test', storage, now: () => NOW })
-    first.push(entry(1, '第一份'))
-    first.push(entry(2, '第二份'))
+    const stub = createFetchStub()
+    const first = createController({ fetch: stub.fetch, storage, now: () => NOW })
+    const input = createInputFixture('原草稿')
+    first.optimize(input.face)
+    const stream = stub.streams[0]
+    if (stream === undefined) throw new Error('没有 optimize 流')
+    await driveToPreview(first, stream, '替换结果')
+    first.replace(input.face, input.actions)
+    first.syncInput(input.face)
+    const appliedRev = input.face.draftRev
+    const persisted = first.getUndoEntries()[0]
+    expect(persisted?.appliedText).toBe('替换结果')
+    expect(persisted?.appliedRev).toBe(appliedRev)
 
-    const reloaded = new UndoStack({ sessionId: 'session-test', storage, now: () => NOW + 1000 })
-    expect(reloaded.list().map((item) => item.draft)).toEqual(['第一份', '第二份'])
-    expect(reloaded.top()?.draft).toBe('第二份')
+    const reloaded = createController({ storage, now: () => NOW + 60_000 })
+    const reloadedInput = createInputFixture('替换结果', { draftRev: appliedRev })
+    reloaded.undo(reloadedInput.face, reloadedInput.actions)
+    expect(reloaded.getConfirm()).toBeNull()
+    expect(reloadedInput.face.draft).toBe('原草稿')
+    expect(reloaded.getUndoEntries().length).toBe(0)
 
-    const input = createInputFixture('当前草稿')
-    const controller = createController({ storage, now: () => NOW + 1000 })
-    controller.undo(input.face, input.actions)
-    controller.confirmUndo(input.face, input.actions)
-    expect(input.face.draft).toBe('第二份')
+    // 重载后草稿已变 → 仍要二次确认，且不写草稿。
+    const changedStorage = createMemoryStorage()
+    const changedStub = createFetchStub()
+    const changed = createController({ fetch: changedStub.fetch, storage: changedStorage, now: () => NOW })
+    const changedInput = createInputFixture('另一份原草稿')
+    changed.optimize(changedInput.face)
+    const changedStream = changedStub.streams[0]
+    if (changedStream === undefined) throw new Error('没有 optimize 流')
+    await driveToPreview(changed, changedStream, '另一份结果')
+    changed.replace(changedInput.face, changedInput.actions)
+    changed.syncInput(changedInput.face)
+
+    const changedReload = createController({ storage: changedStorage, now: () => NOW + 60_000 })
+    const external = createInputFixture('另一份结果', { draftRev: changedInput.face.draftRev + 1 })
+    changedReload.undo(external.face, external.actions)
+    expect(changedReload.getConfirm()).toBe('undo')
+    expect(external.setDraftCalls).toEqual([])
+    changedReload.dispose()
+    first.dispose()
   })
 
-  it('AC-0004-41 replacedAt 超过 10 分钟：读时剔除', () => {
+  it('AC-0004-41 过期：replacedAt 超过 10 分钟读时剔除', () => {
     const storage = createMemoryStorage()
     const stack = new UndoStack({ sessionId: 'session-test', storage, now: () => NOW })
     stack.push(entry(1, '十分钟内'))
@@ -156,7 +197,7 @@ describe('撤回栈', () => {
     expect(expired.size()).toBe(0)
   })
 
-  it('AC-0004-42 坏 JSON / version 不符：删键重来，不抛错', () => {
+  it('AC-0004-42 过期：坏 JSON / version 不符删键重来，不抛错', () => {
     const badJson = createMemoryStorage({ 'dsh-prompt-optimizer.undo.v1:session-test': '{oops' })
     expect(() => new UndoStack({ sessionId: 'session-test', storage: badJson, now: () => NOW })).not.toThrow()
     expect(badJson.data.size).toBe(0)
@@ -167,9 +208,19 @@ describe('撤回栈', () => {
     const stack = new UndoStack({ sessionId: 'session-test', storage: badVersion, now: () => NOW })
     expect(stack.size()).toBe(0)
     expect(badVersion.data.size).toBe(0)
+
+    // 持久化的写回快照字段也要校验：appliedText / appliedRev 类型不对的条目按既有策略剔除。
+    const badApplied = createMemoryStorage({
+      'dsh-prompt-optimizer.undo.v1:session-test': JSON.stringify({
+        version: 1,
+        entries: [{ ...entry(1), appliedText: 123, appliedRev: 'x' }],
+      }),
+    })
+    const filtered = new UndoStack({ sessionId: 'session-test', storage: badApplied, now: () => NOW })
+    expect(filtered.size()).toBe(0)
   })
 
-  it('AC-0004-43 写入配额异常：内存栈可用、不弹错、按钮可点', async () => {
+  it('AC-0004-43 配额：写入异常时内存栈可用、不弹错', async () => {
     const storage = createMemoryStorage()
     storage.failWrites = true
     const stack = new UndoStack({ sessionId: 'session-test', storage, now: () => NOW })

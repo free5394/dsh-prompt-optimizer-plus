@@ -135,6 +135,10 @@ interface UndoEntry {
   draft: string
   draftRev: number
   replacedAt: number
+  /** 替换写回后的结果正文；与 appliedRev 一起持久化，刷新后据此判断能否直接撤回。 */
+  appliedText?: string
+  /** 替换写回落地后观察到的草稿 revision；旧数据可缺省。 */
+  appliedRev?: number
 }
 ```
 
@@ -368,6 +372,14 @@ interface RunHeaderView {
 
 ## 8. 变更记录
 
+- 2026-12-04 · v1.1 · 评审修复后的四处口径回写：①AC-0004-13「点击即 streaming」与 §3.3 的
+  「ready 即 streaming」对齐为：客户端点击通过守卫后立即进入 streaming（请求在途即禁用触发键），
+  ready 帧只做重复置位，不等 delta；§3.3 的 ready 起点是服务端视角的下限，二者不冲突；
+  ②删除 `onDone` 里 §8.2 之外的「done 且草稿已变 → idle」迁移，统一由 `syncInput` 在 preview 态
+  按 §8.2「草稿被外部修改 → idle」处理；③AC-0004-15 的「发送键」指本插件的 ✨ 触发键：插件不调用
+  宿主 `submit()`（恒 0 次），宿主 composer 的发送键不在插件控制范围，AC 判定不变；
+  ④`UndoEntry` 增加可选 `appliedText` / `appliedRev`，随撤回栈持久化，刷新后草稿未变可直接撤回，
+  旧数据缺省这两个字段时退回二次确认 · 对应评审 P3/P4/P5/P7
 - 2026-12-03 · v1 · rc.5 取证后的两处口径回写：①`locale/*.json` 的 `text` 段宿主不读
   （`dsh-app-boot/src/package-meta.ts` 的 `readPluginMeta` 只读 `meta`），文案字典改为
   `src/client/locales.ts` + `ctx.locale.register(NS, { zh, en })`，`locale/*.json` 仅留 `meta`；
