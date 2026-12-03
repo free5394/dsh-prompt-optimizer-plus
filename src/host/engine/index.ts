@@ -44,6 +44,9 @@ export interface EngineDeps {
   readonly templates?: Catalog
 }
 
+/** 引擎事件别名（路由层消费；`ReadyEvent` 由传输层产出）。 */
+export type { EngineEvent } from './invoke'
+
 export interface Engine {
   listTemplates(): ReturnType<Catalog['listTemplates']>
   optimizeStream(req: { draft: string; templateId?: string }, signal: AbortSignal): AsyncIterable<EngineEvent>

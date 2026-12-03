@@ -19,6 +19,7 @@ export interface ModelPair {
  * 宿主模型目录的窄接口。
  * - defaultRoute 对应 ctx.agentDefaultModel.currentSelection()（适配层负责转换）。
  * - isAvailable / isTextModel / contextWindow 对应 ctx.llm 的模型解析结果。
+ * - 方法必须同步；异步的 ctx.llm.resolveModelInfo 由适配层预取后缓存。
  */
 export interface ModelCatalog {
   defaultRoute(): ModelPair | null
@@ -136,7 +137,7 @@ export function planRoute(input: RouteInput): RoutePlan {
         degraded = true
         degradedReason = check.reason
       }
-    } else if (settings.provider !== '' || settings.model !== '') {
+    } else if (settings.provider.trim() !== '' || settings.model.trim() !== '') {
       // 半对配置（只有一侧）视为不可用，继续尝试宿主默认。
       degraded = true
       degradedReason = 'settings-model-unavailable'

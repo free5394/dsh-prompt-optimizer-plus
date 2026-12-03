@@ -118,6 +118,13 @@ describe('AC-0002-08 只取人类 user 消息', () => {
     expect(slice.messages.map((message) => message.content)).toEqual(['草稿同文', '中间消息'])
   })
 
+  it('草稿尚未写入会话时，不误删更早的同文历史消息', () => {
+    const { slice } = run([human('同一句话'), assistant('deepseek')], {
+      draft: '同一句话',
+    })
+    expect(slice.messages.map((message) => message.content)).toEqual(['同一句话'])
+  })
+
   it('支持纯文本消息，跳过空消息与非消息形状', () => {
     const { slice } = run([
       null,

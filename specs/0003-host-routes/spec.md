@@ -247,3 +247,7 @@ python3 -c 'import json;print(json.dumps({"draft":"a"*300000,"draftRev":1}))' \
   `E_PROVIDER_OVERRIDE`；§7 按 PRD §8.1 现状收敛为四项
 - 2026-12-03 · v0 · 首次落盘：三路由注册与形状、两层栅栏、256 KB 上限、并发 2、NDJSON 与取消语义、
   20 条验收标准 · 依据 PRD §3.4 / §6 / §8 / §10 与规格 0001 §3.4
+- 2026-12-03 · v1 · 实现期记录：①`E_NO_ROUTE` 由引擎首事件判定（`planRoute` 在引擎内，
+  路由层只认首个事件），因此 503 响应体不含 `ready`；②`CancelRequest.sessionId` 缺省表示
+  「取消全部在飞请求」，命中与否都回 204；③请求体上限用 `Content-Length` 与逐块累计双检，
+  任一超限即断且不解析；④`registerRoutes` 在无 `webServer`/`httpServer` 时只 warn 一次并跳过注册

@@ -380,3 +380,4 @@ AC-0002-30 的四条路径：user 模式中文草稿、system 模式英文草稿
 | 日期 | 版本 | 变更 |
 | --- | --- | --- |
 | 2026-12-03 | v1 | 首次落盘：八节、31 条 AC、10 项未决与收口人 |
+| 2026-12-03 | v2 | 实现期记录：①上游 17 个 id 里 13 个其实是消息数组（规格 §2.3 只把 context 变体写成数组），装配分支按实际形态实现；②渲染用自写的最小 Mustache 子集（`src/host/engine/render.ts`），不引入上游的 `mustache` 运行时依赖；③流式归一化由 `StreamingNormalizer` 承担，开头缓冲到换行、结尾留 4 字符判闭合围栏，满足 AC-21 不攒包；④模板语言由 0005 派生，`createEngine` 接受 `readTemplateLanguage()`，缺省 `zh` |

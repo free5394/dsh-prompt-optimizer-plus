@@ -128,7 +128,7 @@ export function collectContext(input: CollectContextInput): CollectedContextSlic
   return buildSlice(selected.contents, selected.cutBy)
 }
 
-/** 收集人类 user 消息正文，按时间正序；末尾与草稿完全相同的消息视为草稿本身。 */
+/** 收集人类 user 消息正文，按时间正序；会话最后一条恰为草稿时排除它。 */
 function collectHumanMessages(rawMessages: readonly unknown[], draft: string): string[] {
   const contents: string[] = []
   for (const raw of rawMessages) {
@@ -140,8 +140,13 @@ function collectHumanMessages(rawMessages: readonly unknown[], draft: string): s
     contents.push(content)
   }
 
-  const last = contents[contents.length - 1]
-  if (draft !== '' && last !== undefined && last === draft) {
+  // 只有“最后一条消息就是当前草稿”时才排除；更早的同文消息是真实历史，必须保留。
+  const last = asRecord(rawMessages[rawMessages.length - 1])
+  const lastContent =
+    last !== undefined && last.role === 'user' && isHumanSource(last.source)
+      ? extractText(last.content)
+      : null
+  if (draft !== '' && lastContent === draft) {
     contents.pop()
   }
   return contents
