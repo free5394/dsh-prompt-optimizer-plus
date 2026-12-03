@@ -260,7 +260,7 @@ interface RunHeaderView {
 | AC-0004-54 | 16 条错误码 + 网络失败 + 解析失败：草稿均不变 | `pnpm test -t 草稿不变` | state |
 | AC-0004-55 | 请求体只含四键，不含 `provider` 与 `model` | `pnpm test -t 请求体` | transport |
 | AC-0004-56 | 解析失败 → error 态，提示 `stream-broken`、不进码表 | `pnpm test -t 流解析` | transport |
-| AC-0004-57 | 文案表覆盖 `ERROR_CODES` 全部 14 键，缺一即红 | `pnpm test -t 文案` | locale |
+| AC-0004-57 | 文案表覆盖 `ERROR_CODES` 全部 16 键，缺一即红 | `pnpm test -t 文案` | locale |
 | AC-0004-58 | 缺键回退 en，界面上不出现裸键名 | `pnpm test -t 文案` | locale |
 | AC-0004-59 | 只向 `ROUTES.optimize` / `cancel` / `templates` 发请求 | `pnpm test -t 零遥测` | transport |
 | AC-0004-60 | 体积：gzip 字节数 < 60.00 KiB，脚本未判红 | `pnpm build && pnpm check:size` | size |
@@ -270,7 +270,7 @@ interface RunHeaderView {
 | AC-0004-64 | 真机：preview 中改草稿不静默覆盖，停留 idle | `人工项` | issue |
 | AC-0004-65 | 真机：替换后 10 分钟内刷新页面仍可撤回 | `人工项` | issue |
 | AC-0004-66 | 真机：取消与断网两条路径后草稿逐字不变 | `人工项` | issue |
-| AC-0004-67 | 真机：记录点击到首个 `delta` 上屏的毫秒数 | `人工项` | issue |
+| AC-0004-67 | 真机：点击到首个 `delta` 上屏毫秒数 ≤ 3000；超出记「超出目标」不算通过 | `人工项` | issue |
 
 证据别名映射：
 

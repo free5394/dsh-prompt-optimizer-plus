@@ -12,7 +12,7 @@ import { EVENT_FIELDS } from '../../contracts/ndjson-events'
 import type { MetaEvent, ServerEventType } from '../../contracts/ndjson-events'
 import { ROUTES, ROUTE_META } from '../../contracts/routes'
 
-const PRD_CONFIG_KEYS = [
+const CONFIG_KEYS_EXPECTED = [
   'mode',
   'templateId',
   'outputLanguage',
@@ -50,8 +50,8 @@ describe('错误码契约', () => {
 })
 
 describe('配置契约', () => {
-  it('键集合与 PRD §7 的十六键完全一致', () => {
-    expect(Object.keys(CONFIG_DEFAULTS).toSorted()).toEqual(PRD_CONFIG_KEYS.toSorted())
+  it('键集合与规格 0005 的十六键完全一致', () => {
+    expect(Object.keys(CONFIG_DEFAULTS).toSorted()).toEqual(CONFIG_KEYS_EXPECTED.toSorted())
   })
 
   it('默认值落在声明的区间内', () => {

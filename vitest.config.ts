@@ -14,7 +14,7 @@ export default defineConfig({
         test: {
           name: 'node',
           environment: 'node',
-          include: ['tests/unit/**/*.spec.ts'],
+          include: ['tests/unit/**/*.spec.ts', 'tests/host/**/*.spec.ts'],
         },
       },
       {

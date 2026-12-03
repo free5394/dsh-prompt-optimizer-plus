@@ -29,15 +29,18 @@
 - [ ] `vendor/prompt-optimizer/UPSTREAM.json` 的指纹可由 `pnpm check:vendor` 复现
 - [ ] 对上游文件的修改逐处标注（P0 为逐字 vendor，零修改，NOTICE 已声明）
 - [ ] 包内附可构建源码：`src/`、`contracts/`、`vendor/`、`scripts/`、构建配置、`pnpm-lock.yaml`
-- [ ] 发布产物与 git tag 对应（`git archive vX.Y.Z | sha256sum` 与 `npm pack` 结果核对）
+- [ ] 发布产物与 git tag 对应：tag 指向 main 上的发布提交，`npm pack` 产物由该提交构建；
+      记录 `npm pack` 产物的 sha256 与 tag 名进 `CHANGELOG.md`
 - [ ] AGPL §13：P0 是本地插件形态，随包源码即履约；若未来提供托管服务，须补源码获取入口
+- [ ] 不搬用 MIT 插件的实现代码（仅借鉴设计）；polish 的 AGPL 代码 P0 不引用（PRD §9.7）
 
 ## 4 包内容核对
 
 - [ ] `npm pack --dry-run` 列出：`dist/`、`src/`、`contracts/`、`vendor/`、`scripts/`、
       `locale/`、`icon.svg`、`cordis.patch.yml`、`LICENSE`、`NOTICE`、`README.md`、
       `pack/pnpm-lock.yaml`、`CHANGELOG.md`、三份构建配置
-- [ ] 不含：`tests/`、`.scratch/`、`.github/`、`pack/` 之外的生成物
+- [ ] 不含 `tests/`、`.scratch/`、`.github/`、`.pnpm-store/` 等非交付物；`pack/` 内只应有
+      `pnpm-lock.yaml` 与 `README.md` 两个由 `prepack` 生成的文件
 - [ ] `pack/pnpm-lock.yaml` 与仓库根 `pnpm-lock.yaml` 的 sha256 相同（`prepack` 每次重拷；
       npm 打包会无条件丢弃同名锁文件，故换名放进 `pack/`，见 `scripts/stage-pack.mjs`）
 - [ ] `dist/**/*.map` 允许随包（单文件 < 5 KB，便于定位问题时对照源码）
@@ -46,9 +49,19 @@
 
 ## 5 体积与性能
 
-- [ ] 客户端 bundle gzip ≤ 60 KiB（`pnpm check:size`）
+- [ ] 客户端 bundle gzip < 60 KiB（`pnpm check:size`；`>= 61440` 字节即判红）
 - [ ] 首 token < 3 s（真实 provider 冒烟时记录实测值）
-- [ ] 插件启用前后 profile 启动耗时差 < 200 ms
+- [ ] 插件启用前后 profile 启动耗时差 < 200 ms：同一 profile 连起三次取中位数，禁用与启用各一组
+
+## 5.1 PRD §11.2 七项（发布前逐条对账）
+
+- [ ] 全链路：安装 → 重启 → 按钮出现 → 优化 → 替换 → 撤回；失败路径草稿不变；10 分钟后刷新仍可撤回
+- [ ] 零配置：不填 key，跟随会话模型完成优化
+- [ ] 设置页全部字段可见可改，改后下一次请求生效（无需重启）
+- [ ] 三家族模板逐字与锁定 commit 一致（`pnpm check:vendor`），system/user 语义测试全绿
+- [ ] 抓包确认无凭据外泄；非 loopback / 伪 Origin 请求被拒
+- [ ] LICENSE / NOTICE / 源码齐备，npm 包 `license` 为 `AGPL-3.0-only`
+- [ ] 客户端 bundle gzip 增量 < 60 KB；零遥测（请求审计仅有所配模型端点与同源路由）
 
 ## 6 npm 发布步骤
 

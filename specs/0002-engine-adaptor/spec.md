@@ -46,7 +46,7 @@ iterate 的三个 id 只入注册表、不暴露、不装配。PRD 内部矛盾�
 1. 模板编目：17 个模板 id × zh/en 共 34 份正文，家族计数 8/6/3；默认项与 `default` 标记；
    `templateId` 失效与跨 mode 家族时回退到该 mode 的默认模板并置 `templateFallback`。
 2. 模板语言：宿主 locale 以 `zh` 开头取 `zh` 正文，其余或缺失取 `en`；与输出语言、
-   界面语言互不影响（Q-04 前不新增配置键）。
+   界面语言互不影响（三者为派生值，不新增配置键）。
 3. 文本装配：optimize 家族的字符串形态直作 system 消息、不渲染，草稿作为原始 user 消息
    追加在最后；optimize 的 context 变体（数组形态）逐条渲染并注入上下文变量；
    user-optimize 家族渲染 `{{originalPrompt}}`、条件段与 `helpers.toJson`。
@@ -160,7 +160,7 @@ interface RouteCandidate { provider: string; model: string; source: RouteSource 
 interface RoutePlan {
   candidates: readonly RouteCandidate[]   // 按尝试顺序；含可选的回退对
   degraded: boolean
-  degradedReason: string | null           // 只进日志，不进 NDJSON
+  degradedReason: DegradedReason | null   // 进 NDJSON 的 meta.route.degradedReason
   omittedParams: readonly string[]        // P0 只可能是 'temperature'
 }
 ```
@@ -223,7 +223,7 @@ interface RoutePlan {
 
 - 模板语言只看宿主 locale：`zh` 前缀取 `zh`，其余或缺失取 `en`。
 - `outputLanguage` 只作为模板变量参与渲染，不改变模板语言选择。
-- `templateLanguage` 的契约缺口见 Q-04。
+- `templateLanguage` 与 `uiLocale` 是派生值，不落配置键（`contracts/config.ts` 头注）。
 
 ## 4. 验收标准
 
@@ -334,12 +334,10 @@ AC-0002-30 的四条路径：user 模式中文草稿、system 模式英文草稿
 - 影响：F7 的「显式勾选」语义；字段落地前，打开全局开关不会解除跨 provider 默认关。
 - 收口人：引擎适配实现者。若需新字段，转契约源维护者与 0005。
 
-**Q-04 `templateLanguage` 契约缺口**
-- 状态：PRD §7 写了该键并声明「键名/默认/范围只有一份落点：contracts/config.ts」，
-  但 `contracts/config.ts` 无此键，且 Config 共 16 键。
-- 取证：无待实测；需裁定是补 Config 键，还是维持「由宿主 locale 推导、不落配置」。
-- 影响：F2/F3 的「模板语言跟随宿主」判定口径；本规格按后者实现。
-- 收口人：契约源维护者。
+**Q-04 `templateLanguage` 契约缺口（已收口）**
+- 结论：`templateLanguage` 与 `uiLocale` 是派生值，不是配置键；`contracts/config.ts` 头注与 PRD §7
+  已写明十六键不含这两个名字，无待办。
+- 收口人：契约源维护者（已收口）。
 
 **Q-05 `RouteSource` 无 `'session'`**
 - 状态：契约只有 `settings`/`default`/`fallback`。与 Q-02 联动。
@@ -347,11 +345,11 @@ AC-0002-30 的四条路径：user 模式中文草稿、system 模式英文草稿
 - 影响：会话级候选被采用时 `meta.route.source` 的取值；未定前不得插入该级。
 - 收口人：契约源维护者。
 
-**Q-06 `RouteInfo.degraded` 只有布尔，PRD 要求标注降级原因**
-- 状态：PRD §3.1 F6 与 §10 要求「标注降级原因」，契约字段为布尔。
-- 取证：无待实测；需裁定是否增加原因字段（文案或枚举）。
-- 影响：界面能否显示原因；本规格按 `degraded=true` + debug 日志记原因落地。
-- 收口人：契约源维护者。
+**Q-06 `RouteInfo.degraded` 只有布尔，PRD 要求标注降级原因（已收口）**
+- 结论：契约已改为联合类型——`degraded: true` 必须带 `degradedReason`
+  （`settings-model-unavailable` / `non-text-model` / `fallback-used`），`degraded: false` 不得带原因。
+- 影响：界面据此提示「已改用 X」。
+- 收口人：契约源维护者（已收口）。
 
 **Q-07 `autoMaxTokens` 与显式 `maxTokens=8192` 不可区分**
 - 状态：契约无「用户是否显式改过」的标记；默认值同为 8192。

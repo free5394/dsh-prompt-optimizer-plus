@@ -277,7 +277,8 @@ dsh-prompt-optimizer-plus
 | 插件加载失败 | 硬依赖仅 llm；软依赖缺席逐功能降级并 logger.warn 一次性告警 |
 
 **错误码表**：码与 HTTP 状态只有一份落点，见 [contracts.md](contracts.md) §1（16 条）。
-面向用户的文案随 `uiLocale` 输出，缺失语言回退 en，按 `code` 查 `locale/*.json`（规格 0005）。
+面向用户的文案随 `uiLocale` 输出，缺失语言回退 en；文案表的定义与维护只归 `specs/0005-settings-and-i18n`，
+实体是 `locale/*.json` 的 `error.<CODE>`，本文件不再列文案。
 P0 校验族新增两条：`E_BAD_REQUEST`（请求体不可解析或缺必填字段）、
 `E_PROVIDER_OVERRIDE`（请求体指定 provider/model 越权）。
 

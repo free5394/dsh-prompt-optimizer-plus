@@ -9,7 +9,7 @@ CI 跑全部（真实模型层除外，它只在发布前人工执行）。
 | --- | --- | --- | --- |
 | L1 单元（node） | vendor 处理器语义、模板注册表完整性 | `pnpm vitest run --project node` | 改写行为偏离锁定 commit，或模板缺语言对 |
 | L2 契约 | 配置键集合、事件序列、错误码映射、文档源一致 | `pnpm vitest run tests/unit/contracts.spec.ts` | 契约漂移，宿主与界面会各说各话 |
-| L3 宿主集成 | boot 组合、信任栅栏、体积上限、并发、mock llm 各失败路径 | `pnpm vitest run --project node -- tests/integration` | 运行期契约破了，通常伴随用户可见故障 |
+| L3 宿主集成 | boot 组合、信任栅栏、体积上限、并发、mock llm 各失败路径 | `pnpm vitest run --project node -- tests/host` | 运行期契约破了，通常伴随用户可见故障 |
 | L4 客户端（jsdom） | 按钮守卫、流式渲染、替换/撤回、失败草稿不变 | `pnpm vitest run --project client` | 交互状态机与 PRD §8.2 不符 |
 | L5 真实模型冒烟 | 真 provider 上的人工判定项 | 见 §3 | 发布门槛未过，不得发版 |
 | L6 上游漂移 | 清单与上游逐字节一致 | `pnpm check:vendor`（+ `--from` 有检出时） | vendor 正文被改，或上游已前进 |
