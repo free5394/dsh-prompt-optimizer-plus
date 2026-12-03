@@ -1,0 +1,333 @@
+{
+  "repo": "linshenkx/prompt-optimizer",
+  "commit": "36879f09fa63af8b9df52d02a10ba125bcd919e4",
+  "commitDate": "2026-12-02T20:20:32+08:00",
+  "upstreamVersion": "2.18.0",
+  "license": "AGPL-3.0-only",
+  "licenseNote": "上游 LICENSE 首行为自定义抬头，GitHub 显示 NOASSERTION，正文为 AGPL-3.0",
+  "generatedBy": "scripts/sync-upstream.mjs --update",
+  "fileCount": 37,
+  "files": [
+    {
+      "path": "packages/core/src/services/template/processor.ts",
+      "sha256": "3c80e7591cac1fbc43401c563bcbf342113367ef9129ff4e819728f36e5d4420",
+      "role": "processor"
+    },
+    {
+      "path": "packages/core/src/services/template/minimal.ts",
+      "sha256": "3728ba2f3e7da6187b0048b0a979476b340adce3f3625bd689c72d2dc5e6c889",
+      "role": "processor"
+    },
+    {
+      "path": "packages/core/src/services/template/types.ts",
+      "sha256": "59edeaf5ab3f8d2c339aaf9d46739749f2a883c6231ada1ee553b4844abb4a78",
+      "role": "processor"
+    },
+    {
+      "path": "packages/core/src/services/template/default-templates/optimize/analytical-optimize.ts",
+      "sha256": "b8a63b6fbdb262bb6b41aec9edc5aaee66849eeb242f5cdea923071baee83337",
+      "role": "template",
+      "family": "optimize",
+      "id": "analytical-optimize",
+      "lang": "zh",
+      "context": false
+    },
+    {
+      "path": "packages/core/src/services/template/default-templates/optimize/analytical-optimize_en.ts",
+      "sha256": "6df16d268a17bb54f709347a11916b4be4901deba0e10b52188befb7ad25b31f",
+      "role": "template",
+      "family": "optimize",
+      "id": "analytical-optimize",
+      "lang": "en",
+      "context": false
+    },
+    {
+      "path": "packages/core/src/services/template/default-templates/optimize/context/context-analytical-optimize.ts",
+      "sha256": "0ef71cb23f7e20897f80e0c8b9f970475992650800d2e490930d2be0b926232c",
+      "role": "template",
+      "family": "optimize",
+      "id": "context-analytical-optimize",
+      "lang": "zh",
+      "context": true
+    },
+    {
+      "path": "packages/core/src/services/template/default-templates/optimize/context/context-analytical-optimize_en.ts",
+      "sha256": "d637af1c4fdc7b8f31787ebeeefe94656904d17c64bab15639487d24e72db2cb",
+      "role": "template",
+      "family": "optimize",
+      "id": "context-analytical-optimize",
+      "lang": "en",
+      "context": true
+    },
+    {
+      "path": "packages/core/src/services/template/default-templates/optimize/context/context-message-optimize.ts",
+      "sha256": "71a4464952882f50fd61cdc0e40f2817a4d92ebef9962d3760c2c2fef05baa97",
+      "role": "template",
+      "family": "optimize",
+      "id": "context-message-optimize",
+      "lang": "zh",
+      "context": true
+    },
+    {
+      "path": "packages/core/src/services/template/default-templates/optimize/context/context-message-optimize_en.ts",
+      "sha256": "278ecee078401ca416e8978bd37ac8a7bde7409cd9bab1c023b6d009fd11943f",
+      "role": "template",
+      "family": "optimize",
+      "id": "context-message-optimize",
+      "lang": "en",
+      "context": true
+    },
+    {
+      "path": "packages/core/src/services/template/default-templates/optimize/context/context-output-format-optimize.ts",
+      "sha256": "cd3ba70312e20b943eaa6af5320c39dfe64860990fd999793bbdd94aed31d5b2",
+      "role": "template",
+      "family": "optimize",
+      "id": "context-output-format-optimize",
+      "lang": "zh",
+      "context": true
+    },
+    {
+      "path": "packages/core/src/services/template/default-templates/optimize/context/context-output-format-optimize_en.ts",
+      "sha256": "19877e62a513f447648bb76773c35f8ed29aab0345d895284e0f87af71835256",
+      "role": "template",
+      "family": "optimize",
+      "id": "context-output-format-optimize",
+      "lang": "en",
+      "context": true
+    },
+    {
+      "path": "packages/core/src/services/template/default-templates/optimize/general-optimize.ts",
+      "sha256": "0bbb5954aa470c68c695844b4b27d0ef3dba28bf44561f7bf325dab5ad34424b",
+      "role": "template",
+      "family": "optimize",
+      "id": "general-optimize",
+      "lang": "zh",
+      "context": false
+    },
+    {
+      "path": "packages/core/src/services/template/default-templates/optimize/general-optimize_en.ts",
+      "sha256": "94bb38a4b46001e4b85876d88048e24e5de1e5846b06bccb7e5599aa71aee778",
+      "role": "template",
+      "family": "optimize",
+      "id": "general-optimize",
+      "lang": "en",
+      "context": false
+    },
+    {
+      "path": "packages/core/src/services/template/default-templates/optimize/output-format-optimize.ts",
+      "sha256": "b921bbb3f5ac031266b9a1d901e653818349e85c9995eb573419cceee7ed4ccf",
+      "role": "template",
+      "family": "optimize",
+      "id": "output-format-optimize",
+      "lang": "zh",
+      "context": false
+    },
+    {
+      "path": "packages/core/src/services/template/default-templates/optimize/output-format-optimize_en.ts",
+      "sha256": "563efec18a32f55e9f41927909e919ec0c4516f76c66350b50de55e3fd790ecd",
+      "role": "template",
+      "family": "optimize",
+      "id": "output-format-optimize",
+      "lang": "en",
+      "context": false
+    },
+    {
+      "path": "packages/core/src/services/template/default-templates/optimize/soul-hermes-compose.ts",
+      "sha256": "93b3023d558900094d791be6353927b723450dcfbec0a52e01291272e910aa32",
+      "role": "template",
+      "family": "optimize",
+      "id": "soul-hermes-compose",
+      "lang": "zh",
+      "context": false
+    },
+    {
+      "path": "packages/core/src/services/template/default-templates/optimize/soul-hermes-compose_en.ts",
+      "sha256": "3e67de0ef8b9801ca8de5718d8ca20d52aeb9aadf5863e0773ccaeb5f4209119",
+      "role": "template",
+      "family": "optimize",
+      "id": "soul-hermes-compose",
+      "lang": "en",
+      "context": false
+    },
+    {
+      "path": "packages/core/src/services/template/default-templates/optimize/soul-openclaw-compose.ts",
+      "sha256": "61461fe1fd5b727cefdb37b56cf0c338fc23914986da9127648d56dc41cc709f",
+      "role": "template",
+      "family": "optimize",
+      "id": "soul-openclaw-compose",
+      "lang": "zh",
+      "context": false
+    },
+    {
+      "path": "packages/core/src/services/template/default-templates/optimize/soul-openclaw-compose_en.ts",
+      "sha256": "89d5b167280cebfbf41c8ebb95d4c1868cdeaaf980a6183dff11cafc18b2053c",
+      "role": "template",
+      "family": "optimize",
+      "id": "soul-openclaw-compose",
+      "lang": "en",
+      "context": false
+    },
+    {
+      "path": "packages/core/src/services/template/default-templates/user-optimize/context/context-user-prompt-basic.ts",
+      "sha256": "15df202ae30f98570d87ddf6116c34b92b4d9ecff47738a8751860e8e25d9d27",
+      "role": "template",
+      "family": "user-optimize",
+      "id": "context-user-prompt-basic",
+      "lang": "zh",
+      "context": true
+    },
+    {
+      "path": "packages/core/src/services/template/default-templates/user-optimize/context/context-user-prompt-basic_en.ts",
+      "sha256": "92d15ba65102c875720f30cfb24d16112d400b27c16ad23d36347dd36f7848f6",
+      "role": "template",
+      "family": "user-optimize",
+      "id": "context-user-prompt-basic",
+      "lang": "en",
+      "context": true
+    },
+    {
+      "path": "packages/core/src/services/template/default-templates/user-optimize/context/context-user-prompt-planning.ts",
+      "sha256": "4a533e71afcf3a51918928056c0f7ce15f78ee184781566042e8ff4ba3234d91",
+      "role": "template",
+      "family": "user-optimize",
+      "id": "context-user-prompt-planning",
+      "lang": "zh",
+      "context": true
+    },
+    {
+      "path": "packages/core/src/services/template/default-templates/user-optimize/context/context-user-prompt-planning_en.ts",
+      "sha256": "d4ad90f8e1b30833738f859ce9a310d8ba098659247d8fa119a36b0675253c54",
+      "role": "template",
+      "family": "user-optimize",
+      "id": "context-user-prompt-planning",
+      "lang": "en",
+      "context": true
+    },
+    {
+      "path": "packages/core/src/services/template/default-templates/user-optimize/context/context-user-prompt-professional.ts",
+      "sha256": "d1b1e02094ef5c875f93c2f221a7e6b766e034759eb7332848d9af3da37caefb",
+      "role": "template",
+      "family": "user-optimize",
+      "id": "context-user-prompt-professional",
+      "lang": "zh",
+      "context": true
+    },
+    {
+      "path": "packages/core/src/services/template/default-templates/user-optimize/context/context-user-prompt-professional_en.ts",
+      "sha256": "ca5e443d5f97cbe1975138c78adade5cde772ed55fc00bdc994c112883e5e6b0",
+      "role": "template",
+      "family": "user-optimize",
+      "id": "context-user-prompt-professional",
+      "lang": "en",
+      "context": true
+    },
+    {
+      "path": "packages/core/src/services/template/default-templates/user-optimize/user-prompt-basic.ts",
+      "sha256": "d9242265f0f2d3fc2c5a88d835288fd85e596cba8d15d6feb6b8b9f5db1cee9d",
+      "role": "template",
+      "family": "user-optimize",
+      "id": "user-prompt-basic",
+      "lang": "zh",
+      "context": false
+    },
+    {
+      "path": "packages/core/src/services/template/default-templates/user-optimize/user-prompt-basic_en.ts",
+      "sha256": "4ff575f6badd6ca0cd8662b69f2d51db5993fa744a0c5ab9259d4b61024256d4",
+      "role": "template",
+      "family": "user-optimize",
+      "id": "user-prompt-basic",
+      "lang": "en",
+      "context": false
+    },
+    {
+      "path": "packages/core/src/services/template/default-templates/user-optimize/user-prompt-planning.ts",
+      "sha256": "54d2098e4255420b45a7cb393460f909143182894b2d83b6e5132ce369152dc2",
+      "role": "template",
+      "family": "user-optimize",
+      "id": "user-prompt-planning",
+      "lang": "zh",
+      "context": false
+    },
+    {
+      "path": "packages/core/src/services/template/default-templates/user-optimize/user-prompt-planning_en.ts",
+      "sha256": "e34f5ec60dd122d3effc2a5bcbb517b36d780bb35ffe5b227df5b5022e5b86f2",
+      "role": "template",
+      "family": "user-optimize",
+      "id": "user-prompt-planning",
+      "lang": "en",
+      "context": false
+    },
+    {
+      "path": "packages/core/src/services/template/default-templates/user-optimize/user-prompt-professional.ts",
+      "sha256": "dfae86cd959790436a88b2cc3f65aac2607a1bd46513f54d85d5ef14955de3e3",
+      "role": "template",
+      "family": "user-optimize",
+      "id": "user-prompt-professional",
+      "lang": "zh",
+      "context": false
+    },
+    {
+      "path": "packages/core/src/services/template/default-templates/user-optimize/user-prompt-professional_en.ts",
+      "sha256": "408b8def8296f5dbf51a76dc1ba6c58621c517ba2d431dad1ee6e54dd3c1c2e0",
+      "role": "template",
+      "family": "user-optimize",
+      "id": "user-prompt-professional",
+      "lang": "en",
+      "context": false
+    },
+    {
+      "path": "packages/core/src/services/template/default-templates/iterate/context/context-iterate.ts",
+      "sha256": "73001dfae9adf85a17dd185b4536a1875e15ebae3811a230ce40f2fbda34e066",
+      "role": "template",
+      "family": "iterate",
+      "id": "context-iterate",
+      "lang": "zh",
+      "context": true
+    },
+    {
+      "path": "packages/core/src/services/template/default-templates/iterate/context/context-iterate_en.ts",
+      "sha256": "7e4916aa9f2a3ebaeaca44d9b65c6e683b6d4fd55ee833170d751fc2c6b56fff",
+      "role": "template",
+      "family": "iterate",
+      "id": "context-iterate",
+      "lang": "en",
+      "context": true
+    },
+    {
+      "path": "packages/core/src/services/template/default-templates/iterate/iterate.ts",
+      "sha256": "15d8899af45b299aa1c295a342439b023562a2cee9b4715e29579479b0818b86",
+      "role": "template",
+      "family": "iterate",
+      "id": "iterate",
+      "lang": "zh",
+      "context": false
+    },
+    {
+      "path": "packages/core/src/services/template/default-templates/iterate/iterate_en.ts",
+      "sha256": "cc7bd477a119d20d40f7e329c5a506033a652b5c5ba9d5690168fc936f184fec",
+      "role": "template",
+      "family": "iterate",
+      "id": "iterate",
+      "lang": "en",
+      "context": false
+    },
+    {
+      "path": "packages/core/src/services/template/default-templates/iterate/soul-iterate.ts",
+      "sha256": "5df824515795e12513832386b9cc4e1f0675ce1168ca0ce5d2d1a3d78e9f6be7",
+      "role": "template",
+      "family": "iterate",
+      "id": "soul-iterate",
+      "lang": "zh",
+      "context": false
+    },
+    {
+      "path": "packages/core/src/services/template/default-templates/iterate/soul-iterate_en.ts",
+      "sha256": "b1c5fe0fe447c9688d8a059c22c194b087786300895c857c0e12b0b69f9ab242",
+      "role": "template",
+      "family": "iterate",
+      "id": "soul-iterate",
+      "lang": "en",
+      "context": false
+    }
+  ]
+}

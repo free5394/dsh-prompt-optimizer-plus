@@ -1,0 +1,52 @@
+dsh-prompt-optimizer-plus
+Copyright (C) 2026 free5394
+
+本文件汇总本插件分发时第三方权利的归属与义务。它以 AGPL-3.0 第 5 条（修改标注）
+与第 4/6 条（随附源码）为骨架，逐项指向仓库内可核对的证据。
+
+## 1. 上游项目与锁定版本
+
+- 仓库：https://github.com/linshenkx/prompt-optimizer
+- 锁定 commit：36879f09fa63af8b9df52d02a10ba125bcd919e4
+- commit 时间：2026-12-02T20:20:32+08:00
+- 上游版本：2.18.0（上游根 package.json）
+- 上游版权声明：Copyright (C) 2025 linshenkx
+- 上游许可：AGPL-3.0-only（上游 LICENSE 第 9–10 行为 GNU Affero General Public
+  License Version 3；抬头为自定义两行，故 GitHub 识别为 NOASSERTION）
+
+## 2. 内嵌（vendored）内容与指纹
+
+逐字内嵌、零修改的部分：上游 `packages/core/src/services/template/` 下的
+3 个处理器文件（`processor.ts`、`minimal.ts`、`types.ts`）与 `default-templates/`
+下三个家族（optimize / user-optimize / iterate）共 34 个模板文件。
+
+- 文件清单、逐文件 sha256、行数：`docs/dev/vendor-manifest.md`
+- 机器可读清单：`vendor/prompt-optimizer/UPSTREAM.json`
+- 复核命令：`pnpm check:vendor`（漂移即非零退出并列出文件）
+
+## 3. 许可与履约形态
+
+- 本插件整体以 AGPL-3.0-only 分发；`LICENSE` 为全文，`package.json` 的 `license`
+  字段同值。
+- 履约采用「随包源码」：npm 包的 `files` 白名单显式包含 `src/`、`vendor/`、
+  `contracts/`、`scripts/`、构建配置与 `pnpm-lock.yaml`，使拿到 tgz 的第三方可自行
+  重建同名产物并复算指纹。取舍理由见 `docs/adr/0003-agpl-fulfillment.md`。
+- AGPL §13（网络交互）义务保留在发布 checklist（M3 落地）：若将来以托管服务形态
+  提供修改版，必须向网络用户提供修改版源码入口。
+
+## 4. 修改标注（AGPL §5）
+
+- `vendor/` 内全部文件**零修改**，因此没有逐处标注义务；归属信息集中在本文件与
+  `UPSTREAM.json`，使「文件零修改」本身成为可验证的合规证据。
+- 本仓库自有源码（`src/`、`scripts/`、构建与测试配置）逐个带
+  `SPDX-License-Identifier: AGPL-3.0-only` 头。
+- 对上游行为的改造只发生在 `src/host/orchestrator.ts`（M1 落地）：
+  上游以服务 + 存储驱动渲染，本插件改为纯函数渲染 + 宿主 llm 流式调用。
+  该文件落地时在此追加一条带日期的说明。
+
+## 5. 依赖许可
+
+- 运行时依赖仅两个：`@deepseek-ai/schemastery`（设置 schema，与宿主同版本线）与
+  `zod`（上游模板类型所需）。两者均为 MIT。
+- 依赖许可白名单检查是 CI 六道门之一，M1 补齐（M0 该步显式 SKIP，不静默通过）。
+- 不引用任何第三方 DSH 插件的实现代码；生态取证只借鉴设计思想（见 PRD 附录 A）。

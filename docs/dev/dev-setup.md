@@ -1,0 +1,144 @@
+# 开发环境与本地验证（dev setup）
+
+目标：任何人 clone 仓库后，按本文件能在一次会话内跑通 `pnpm verify`，并能在**不污染宿主
+profile、不污染仓库**的前提下做一次 boot 冒烟。本文件是 AC-0001-13 / AC-0001-14 的落点。
+
+## 1. 前置
+
+| 项 | 要求 | 说明 |
+| --- | --- | --- |
+| Node | `>= 22` | 包声明的运行范围；工具链实际要求 22.18+（tsdown 的 engines 为 `^22.18 \|\| ^24.11 \|\| >=26`） |
+| pnpm | `12.x` | `packageManager` 字段钉死 `pnpm@12.23.0`，`corepack` 或用同版本 |
+| dsh | `0.2.2-rc.5` | 冒烟用；包的 `engines.dsh` 为 `>=0.2.2-rc.5 <0.3.0` |
+| git | 任意近期版本 | 仓库使用 sha256 对象格式，不影响命令 |
+
+## 2. 首次安装
+
+```bash
+pnpm install --frozen-lockfile
+pnpm build          # 先产出 dist/，冒烟与 pack 检查都依赖它
+```
+
+`pnpm-lock.yaml` 已入库，`--frozen-lockfile` 必须通过（AC-0001-40）。
+
+### 沙箱/受限环境：把缓存与运行态目录指到可写位置
+
+在只读家目录或容器里（本仓库的开发环境就是这种），`npm`/`pnpm` 默认写
+`~/.npm`、`~/.local/state/pnpm`、`/run/user/<uid>`，会直接失败。表现与修法：
+
+- `npm error errno EROFS ... open '/root/.npm/_cacache/...'`
+  → `export npm_config_cache=$PWD/.scratch/npm-cache`
+- `ERR_PNPM_STORE_DIR_OPEN_OPERATION_LOCK: Failed to open the store operation lock at
+  "pnpm-store-operation-locks": Read-only file system`
+  → pnpm 12 把 store 操作锁放在 `XDG_RUNTIME_DIR`（默认 `/run/user/<uid>`）。
+  设 `export XDG_RUNTIME_DIR=$PWD/.scratch/xdg-runtime && chmod 700 $_`。
+  只设 `--store-dir` 与 `--state-dir` **不能**解决这一条。
+
+一次到位的环境变量（含 pnpm store 位置）：
+
+```bash
+export XDG_RUNTIME_DIR=$PWD/.scratch/xdg-runtime
+export XDG_CACHE_HOME=$PWD/.scratch/xdg-cache
+export XDG_CONFIG_HOME=$PWD/.scratch/xdg-config
+export XDG_DATA_HOME=$PWD/.scratch/xdg-data
+export XDG_STATE_HOME=$PWD/.scratch/xdg-state
+export npm_config_cache=$PWD/.scratch/npm-cache
+mkdir -p "$XDG_RUNTIME_DIR" && chmod 700 "$XDG_RUNTIME_DIR"
+pnpm install --frozen-lockfile --store-dir "$PWD/.scratch/pnpm-store"
+```
+
+这些都落在 `.scratch/`（已在 `.gitignore`），不会进仓库。
+
+## 3. 命令
+
+| 命令 | 做什么 | 何时用 |
+| --- | --- | --- |
+| `pnpm build` | tsdown 双产物：`dist/host/index.js` + `.d.ts`、`dist/client/client.js` | 改代码后、冒烟前 |
+| `pnpm typecheck` | `tsc --noEmit`，覆盖 `src/`、`contracts/`、`tests/`、构建配置 | 每次改契约 |
+| `pnpm lint` | oxlint，要求 0 warning 0 error | 提交前 |
+| `pnpm test` | vitest 两个 project：`node`（契约与脚本）与 `client`（jsdom） | 提交前 |
+| `pnpm check:size` | 客户端 bundle gzip 增量预算（< 60 KiB），需先 build | 改客户端后 |
+| `pnpm check:vendor` | 校验 `UPSTREAM.json` 自洽 + vendor 正文指纹 | 改 vendor 前后 |
+| `pnpm sync-manifest` | 按 `.scratch/prompt-optimizer` 重算指纹（幂等） | 升级上游后 |
+| `pnpm check:licenses` | 门 5 占位：**M0 显式 SKIP 并退出 1** | 只在 CI 里带 `continue-on-error` 跑 |
+| `pnpm check:contracts` | 门 6 占位：**M0 显式 SKIP 并退出 1** | 同上 |
+| `pnpm verify` | 除 5、6 两道 SKIP 门之外逐个串跑（lint → typecheck → test → build → check:size → check:vendor） | 提交前一次过 |
+
+`pnpm sync-manifest` 依赖一份上游检出目录；默认路径是 `.scratch/prompt-optimizer`
+（不入库）。没有它时用显式路径：
+
+```bash
+git clone --depth 1 https://github.com/linshenkx/prompt-optimizer .scratch/prompt-optimizer
+node scripts/sync-upstream.mjs --manifest --from .scratch/prompt-optimizer
+node scripts/sync-upstream.mjs --update   --from .scratch/prompt-optimizer   # 同时刷新 commit 头
+```
+
+## 4. 六道门（本地 ↔ CI 对应关系）
+
+CI 定义在 `.github/workflows/ci.yml`，与本地命令一一对应：
+
+| # | 门 | 本地命令 | M0 状态 |
+| --- | --- | --- | --- |
+| 1 | 代码风格 | `pnpm lint` | 生效（0 warning 0 error） |
+| 2 | 类型与行为 | `pnpm typecheck && pnpm test` | 生效（node + jsdom 双 project） |
+| 3 | vendor 指纹 | `pnpm check:vendor` | 生效；M0 无正文，M1 引入正文后自动变成真正的逐字节门 |
+| 4 | 构建与客户端体积 | `pnpm build && pnpm check:size` | 生效（gzip 增量预算 60 KiB） |
+| 5 | 依赖许可白名单 | `pnpm check:licenses` | **M1 补齐**：M0 显式 SKIP 且退出 1 |
+| 6 | 契约文档一致性 | `pnpm check:contracts` | **M1 补齐**：M0 显式 SKIP 且退出 1 |
+
+第 5、6 道门在骨架期用 `continue-on-error: true` 的步骤实现：步骤本身打印
+`SKIP` 并以退出码 1 结束，因此不会静默通过（M1 不会误以为门已在），同时不把 M0 的
+CI 打成红灯。补齐时删掉 `continue-on-error`、把步骤换成真实命令即可。
+
+## 5. 临时 profile 冒烟（隔离）
+
+原则：**只在 `.scratch/` 下动磁盘，只装进一次性 profile**。绝不动 `~/.dsh/profiles`
+里的日常 profile。
+
+```bash
+export DSH_HOME=$PWD/.scratch/dsh-home          # 一次性 DSH 家目录
+PROFILE=po-smoke
+
+# 1) 建 profile 并装本地包（走 pnpm，forward 给 profile 目录）
+dsh plugin --profile "$PROFILE" add "$PWD"
+
+# 2) 校验插件行已被组合进 profile 树（不启动服务、不需要模型凭据）
+dsh --profile "$PROFILE" --dump-config | grep -n prompt-optimizer-plus
+
+# 3) 需要真正启动时（可选）
+dsh --profile "$PROFILE" web --port 3099
+```
+
+冒烟结论（含日期、组合、结论、证据链接）写进 `docs/dev/compat-matrix.md`，
+不写「通过」以外的猜测词。缺真实模型凭据时，模型调用一律记「未执行」。
+
+清理：
+
+```bash
+rm -rf .scratch/dsh-home .scratch/po-smoke*
+git status --short      # 必须干净；冒烟产物不进仓库
+```
+
+## 6. 目录与产物
+
+```text
+dist/                     构建产物（不入库，files 白名单里的 "dist" 用于发布）
+src/host/  src/client/    两半区源码，自有文件带 SPDX 头
+contracts/                契约源四模块，零运行时依赖
+scripts/                  sync-upstream.mjs 等构建/同步脚本
+tests/unit/ tests/client/ 两个 vitest project 的用例
+locale/                   界面文案 zh / en
+vendor/prompt-optimizer/  UPSTREAM.json（M0 无正文正文，M1 引入）
+.scratch/                 所有本机临时物：上游检出、缓存、一次性 profile（不入库）
+```
+
+## 7. 常见故障
+
+- **`pnpm build` 产出 `.mjs`/`.d.mts`**：说明 `outExtensions` 被改动。包是
+  `type: module`，默认后缀与 `exports` 声明的 `.js`/`.d.ts` 不一致会导致装包后解析失败。
+- **客户端产物缺 `window.__ModuleLoader__.load` 外壳**：检查 `tsdown.config.ts` 的
+  banner/footer 是否还在；客户端必须走 CJS 形态，ESM 产物进不了 DSH 的模块容器。
+- **`check:vendor` 报「清单不合法：commit 不是 40–64 位小写十六进制」**：`UPSTREAM.json`
+  里写了分支名。清单只接受具体 commit，避免上游移动导致「同一清单两种内容」。
+- **`check:vendor` 报漂移但 vendor 内没有正文**：正常。M0 的 vendor 只有清单，
+  漂移只会来自清单自身被手改；用 `pnpm sync-manifest` 重算后复查 `git diff`。

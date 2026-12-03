@@ -1,6 +1,7 @@
 # Issue 跟踪器：GitHub
 
-本仓库的 issue 与 spec 存放在 GitHub Issues 中，所有操作统一走 `gh` CLI。
+本仓库的 issue 存放在 GitHub Issues 中，所有操作统一走 `gh` CLI。**规格正文不放这里**，
+规格是仓库内 `specs/` 下的文件——见下文「规格正文不进 issue」。
 
 ## 约定
 
@@ -31,6 +32,21 @@
 只往用户自己的仓库提 issue。绝不往 `mattpocock/skills`（技能来源仓库）提，除非用户拥有它。
 在 fork 中 `gh` 可能默认指向上游父仓库，所以每个会话第一次 `gh issue create` 之前，先确认目标：
 `gh repo view --json nameWithOwner`，若不是用户自己的仓库就跟用户确认。
+
+## 规格正文不进 issue
+
+issue 只承载执行状态与评审记录：谁在做、做到哪、为什么关、评审结论。规格正文（目标、范围、
+契约、验收标准）是仓库内 `specs/` 下的文件，理由是它会被反复修订，而修订必须可 diff、可评审、
+可被 agent 离线读取。
+
+- **规格文件**：`specs/NNNN-<slug>/spec.md`，固定八节，模板 `specs/TEMPLATE.md`；
+  切片与就绪门的定义见 `GLOSSARY.md`。
+- **绑定**：issue 标题前缀写规格序号（如 `[0003] 信任栅栏`），正文首行写
+  `Spec: specs/0003-host-routes/spec.md`。
+- **关闭条件**：必须引用对应的 AC id（如 `AC-0003-05`），并在评论里给出验证证据。
+  没有 AC id 的 issue 不允许关闭。
+- **要改规格**：改规格文件并提 PR，不要在 issue 评论里改口；issue 里只留一条
+  「因 X 改规格」的指针。
 
 ## PR 作为分诊入口
 

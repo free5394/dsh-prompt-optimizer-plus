@@ -6,7 +6,13 @@
 
 ### Issue tracker
 
-Issue 与 spec 存放在本仓库的 GitHub Issues，用 `gh` CLI 操作。详见 `docs/agents/issue-tracker.md`。
+Issue 只承载执行状态与评审记录（谁在做、做到哪、为什么关），用 `gh` CLI 操作；**规格正文不进 issue**。
+详见 `docs/agents/issue-tracker.md`。
+
+### Specs
+
+规格载体是仓库内 `specs/` 下的文件：一份规格一个目录（`specs/NNNN-<slug>/spec.md`），固定八节，
+模板见 `specs/TEMPLATE.md`。验收标准用 AC id 四列表；规格切片与就绪门的定义见 `GLOSSARY.md`。
 
 ### Triage labels
 
