@@ -20,14 +20,33 @@
 ├── GLOSSARY.md
 ├── docs/
 │   ├── adr/
-│   │   ├── 0001-example-decision.md
-│   │   └── 0002-another-decision.md
+│   │   ├── 0001-selective-vendoring.md
+│   │   ├── 0002-minimal-hard-dependencies.md
+│   │   └── 0003-agpl-fulfillment.md
 │   └── agents/          ← 本文件所在目录
 └── src/
 ```
 
 本仓库暂不采用 multi-context（根 `GLOSSARY-MAP.md` 指向各 context 的 `GLOSSARY.md`，
 并为每个 context 单独存放 `docs/adr/`）。若将来出现真正的多包结构，再切换布局并更新本文件。
+
+## 何时必须写 ADR
+
+ADR 记录**已经发生、且无法由代码本身说明**的取舍。命中以下任一条就必须写，不得只留在对话、
+issue 评论或提交信息里：
+
+- **对外契约面**：路由形状、NDJSON 事件序列、错误码、配置字段、包导出、`engines` 区间；
+- **许可证义务**：内嵌或引入第三方代码、变更 SPDX 标识、改变分发形态（本地插件 → 托管服务）；
+- **数据边界**：插件是否落盘、是否把会话内容外发给其他 provider、是否上报遥测；
+- **不可逆或高代价的选型**：构建工具链、硬依赖与软依赖的划分、vendor 策略、存储机制。
+
+不写 ADR 的情形：可回滚的实现细节、局部重构、测试组织方式——这些写进提交信息或代码注释即可。
+
+写完之后必须被引用：规格文件的第 ⑤ 节（依赖与前置）或 PRD 的对应章节要指向 ADR 编号。
+没有引用的 ADR 视为未生效，评审时应指出。
+
+编号与状态：文件名 `docs/adr/NNNN-<slug>.md`，四位递增；状态取 `提议` / `已接受` /
+`已弃用` / `被 ADR-NNNN 取代`。
 
 ## 使用术语表的词汇
 

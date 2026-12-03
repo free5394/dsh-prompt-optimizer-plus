@@ -1,0 +1,95 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: '22'
+
+jobs:
+  gates:
+    name: 六道门
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: 取出仓库
+        uses: actions/checkout@v4
+
+      - name: 安装 pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+
+      - name: 安装 Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: 安装依赖（锁文件必须可复现）
+        run: pnpm install --frozen-lockfile
+
+      # ── 门 1：代码风格 ────────────────────────────────────────────────
+      - name: 门 1 / 代码风格
+        run: pnpm lint
+
+      # ── 门 2：类型与行为 ──────────────────────────────────────────────
+      - name: 门 2 / 类型检查
+        run: pnpm typecheck
+
+      - name: 门 2 / 单元与契约测试
+        run: pnpm test
+
+      # ── 门 3：vendor 指纹 ────────────────────────────────────────────
+      - name: 门 3 / vendor 清单与指纹
+        run: pnpm check:vendor
+
+      # ── 门 4：构建与客户端体积预算 ────────────────────────────────────
+      - name: 门 4 / 构建双产物
+        run: pnpm build
+
+      - name: 门 4 / 客户端 gzip 增量预算（< 60 KiB）
+        run: pnpm check:size
+
+      # ── 门 5、6：M1 补齐，骨架期显式 SKIP（非零退出 + continue-on-error）──
+      # 这两个脚本刻意退出 1 并在步骤摘要里写 SKIP：静默通过会让 M1 误以为门已在。
+      # 补齐真实实现时，删掉 continue-on-error 并把 run 换成真实命令。
+      - name: 门 5 / 依赖许可白名单（M0 显式 SKIP）
+        continue-on-error: true
+        run: pnpm check:licenses
+
+      - name: 门 6 / 契约文档一致性（M0 显式 SKIP）
+        continue-on-error: true
+        run: pnpm check:contracts
+
+      # ── 门禁汇总：把每个步骤的结论摊平到摘要，避免只看最后一个绿勾 ──────
+      - name: 门禁汇总
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          {
+            echo '### 六道门'
+            echo
+            echo '| 门 | 内容 | 本地命令 |'
+            echo '| --- | --- | --- |'
+            echo '| 1 | 代码风格 | `pnpm lint` |'
+            echo '| 2 | 类型与行为 | `pnpm typecheck && pnpm test` |'
+            echo '| 3 | vendor 指纹 | `pnpm check:vendor` |'
+            echo '| 4 | 构建与客户端体积 | `pnpm build && pnpm check:size` |'
+            echo '| 5 | 依赖许可白名单 | `pnpm check:licenses`（M0 SKIP） |'
+            echo '| 6 | 契约文档一致性 | `pnpm check:contracts`（M0 SKIP） |'
+            echo
+            echo "job 结论：\`$JOB_STATUS\`"
+          } >> "$GITHUB_STEP_SUMMARY"

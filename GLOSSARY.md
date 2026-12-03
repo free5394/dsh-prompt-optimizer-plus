@@ -108,3 +108,36 @@ _Avoid_: 源码指引、开源链接
 **golden 快照（Golden Snapshot）**：
 模板 × 固定样例的渲染结果哈希，作为 vendor 与上游语义一致性的比对基准。
 _Avoid_: 金样本、基线用例
+
+### 规格与就绪
+
+**规格切片（Spec Slice）**：
+`specs/` 下一份规格文件所覆盖的工作范围，例如 `0001-m0-vendor-and-contract`。切片按「能否独立验收」
+划分，不按需求编号或里程碑机械切分。
+_Avoid_: 需求包、模块、里程碑文档
+
+**AC id（Acceptance Criterion Id）**：
+验收标准的稳定标识，形如 `AC-0001-03`（规格序号 + 两位序号）。issue 关闭、CI 报告与发布 checklist
+都引用它，不得用自由文字代替。
+_Avoid_: 验收项、用例编号
+
+**契约源（Contract Source）**：
+`contracts/` 下可被实现与契约测试共同 import 的唯一契约定义（错误码、事件序列、路由形状、配置字段）。
+文档只从契约源生成，不手抄。
+_Avoid_: 接口文档、协议说明（那两处是生成产物，不是源）
+
+**兼容矩阵（Compatibility Matrix）**：
+`docs/dev/compat-matrix.md` 中逐版本记录的 dshReleases 实测结论，每行含版本、组合、结论与证据链接。
+_Avoid_: 版本说明、支持列表
+
+**就绪门（Readiness Gate）**：
+一份规格可以进入实现的条件集合：八节齐备、每条验收标准映射到命令或人工项、未决问题写清收口人。
+未过就绪门的规格不得开工。
+_Avoid_: 检查清单、准入评审
+
+## 权利归属
+
+- 本项目版权人：`free5394`（2026 年起）。
+- 逐字内嵌的上游模板与模板处理器：`Copyright (C) 2025 linshenkx`，
+  来自 `linshenkx/prompt-optimizer`，清单与指纹见 `docs/dev/vendor-manifest.md`。
+- 许可：`AGPL-3.0-only`，全文见 `LICENSE`，义务与履约形态见 `NOTICE` 与 ADR-0003。
