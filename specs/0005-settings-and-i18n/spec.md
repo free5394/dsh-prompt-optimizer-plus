@@ -99,10 +99,6 @@
   （0004 的 `NS` 即此值），`ctx.locale.register(NS, { zh, en })`；查键走宿主 per-key
   回退链，`ja` 等未注册语言回退 en。
 - `meta` 不参与运行时文案查找，只服务插件列表。
-- M1 已据 rc.5 取证收口 Q6：宿主只读 `locale/*.json` 的 `meta`（`dsh-app-boot/src/package-meta.ts`
-  的 `readPluginMeta`），`text` 段不读。M2 实现时按规格 0004 §8 v1 的同一口径落：字典写在
-  `src/client/locales.ts` 并经 `ctx.locale.register('prompt-optimizer-plus', { zh, en })` 注册，
-  `locale/*.json` 只留 `meta`；键集合与 AC-0005-06 不变。此处的 `text` 段结构描述仅作键位清单。
 
 ### 3.4 三个语言概念
 
@@ -219,13 +215,10 @@
 | Q2 | PRD §7 用反引号写 `templateLanguage`/`uiLocale`，契约十六键里没有这两个键；本规格按派生值处理 | 产品负责人 | PRD §14 复核 |
 | Q3 | PRD §7「P0 不渲染」与 §11.2「所有字段可改」冲突，本规格取前者 | 产品负责人 | PRD 修订 |
 | Q4 | F8「自动渲染」在 rc.5 无实现，设置页需插件自备 | 客户端实现者、产品 | rc.5 实测 |
-| Q6 | ~~`locale/*.json` 顶层加 `text` 段是否被宿主接受未验证~~ **M1 已收口：宿主不读 `text`**，字典改落 `src/client/locales.ts` + `ctx.locale.register`，M2 按同口径回写 | 客户端实现者 | rc.5 `readPluginMeta` 只读 `meta`（规格 0004 §8 v1） |
+| Q6 | `locale/*.json` 顶层加 `text` 段是否被宿主接受未验证（文档只约定 `meta.*`） | 客户端实现者 | rc.5 安装后的插件卡诊断与文案加载 |
 | Q7 | `dsh.client.inject` 曾缺 client-locale（已补）；宿主是否因此下发界面语言仍待真机验证 | 客户端实现者 | rc.5 安装后的插件卡诊断 |
 
 ## 8. 变更记录
 
 - 2026-12-03 初版：定 Config 暴露面与 volatile 语义、schemastery 依赖位置、设置四组与文案键、
   三语言来源与边界、`error.<CODE>` 2×16 文案覆盖，并记录 Q1–Q7 待收口。
-- 2026-12-03 · Q6 收口（M1 取证）：`locale/*.json` 的 `text` 段宿主不读，运行时字典落
-  `src/client/locales.ts` 并由 `ctx.locale.register(NS, { zh, en })` 注册；键位与 AC 不变，
-  M2 按规格 0004 §8 v1 的同一口径实现。
