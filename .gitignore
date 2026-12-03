@@ -73,6 +73,8 @@ temp/
 # ===== DSH 本地运行态 / 调试产物 =====
 .dsh/
 *.dsh-bundle.tgz
+# AgentTeams 团队状态（成员、任务、邮箱），与 .scratch/ 同性质的本地运行态
+.agent-teams/
 
 # ===== 本地 issue / spec 存储 =====
 .scratch/

@@ -135,6 +135,10 @@ interface UndoEntry {
   draft: string
   draftRev: number
   replacedAt: number
+  /** 替换写回后的结果正文；与 appliedRev 一起持久化，刷新后据此判断能否直接撤回。 */
+  appliedText?: string
+  /** 替换写回落地后观察到的草稿 revision；旧数据可缺省。 */
+  appliedRev?: number
 }
 ```
 
@@ -170,6 +174,10 @@ interface ClientText {
 - `UiKey` 至少含：`button`、`cancel`、`replace`、`copy`、`discard`、`regenerate`、`undo`、
   `usageMissing`、`inFlightTip`、`confirmReplace`、`confirmUndo`。
 - 文案落 `locale/zh.json` 与 `locale/en.json`；缺键回退 en 并记 debug，不把键名显示给用户。
+  - M1 修正（2026-12-03，rc.5 取证）：宿主只读 `locale/*.json` 的 `meta` 段，`text` 段不读
+    （`dsh-app-boot/src/package-meta.ts` 的 `readPluginMeta`）；运行时字典因此落在
+    `src/client/locales.ts`，由 `ctx.locale.register(NS, { zh, en })` 注册，`locale/*.json`
+    只保留 `meta.title` / `meta.description`。见 §8。
 
 ### 3.7 用量与元信息视图形状
 
@@ -193,9 +201,12 @@ interface RunHeaderView {
 - 客户端产物仍是 `dist/client/client.js`：CJS + `window.__ModuleLoader__.load({ id, factory })` 外壳，
   由 `tsdown.config.ts` 的 banner/footer 生成；本切片不改打包形态，`tests/client/module-loader.spec.ts`
   继续绿。
-- 体积口径：`pnpm build` 后 `pnpm check:size` 读 `dist/client/client.js`，`gzip -9` 字节数必须
-  `< 60 × 1024`（61440）；脚本现以 `>=` 判红，本切片不改阈值、不加豁免。
-- 该数值是本 bundle 的绝对值，PRD §3.4 要的是「与同 profile 未启用基线对比的增量」；差异记 §7-6。
+- 体积口径（M1 收口 §7-6）：`pnpm build` 后 `pnpm check:size` 读 `dist/client/client.js`，
+  按 `增量 = gzip9(current) − 基线` 判定，`增量 >= 60 × 1024`（61440）即判红；阈值不变、不加豁免。
+- 基线是「同 profile 未启用本插件」时的模块外壳（banner + footer，空 entry 构建）的 `gzip -9`
+  字节数，记在 `scripts/client-size-baseline.json`，用 `node scripts/check-client-size.mjs
+  --measure-baseline [--write]` 复算；基线缺失或损坏即失败，不静默通过。口径与复算见
+  `docs/dev/client-size.md`。
 
 ## 4. 验收标准
 
@@ -260,11 +271,11 @@ interface RunHeaderView {
 | AC-0004-54 | 16 条错误码 + 网络失败 + 解析失败：草稿均不变 | `pnpm test -t 草稿不变` | state |
 | AC-0004-55 | 请求体只含四键，不含 `provider` 与 `model` | `pnpm test -t 请求体` | transport |
 | AC-0004-56 | 解析失败 → error 态，提示 `stream-broken`、不进码表 | `pnpm test -t 流解析` | transport |
-| AC-0004-57 | 文案表覆盖 `ERROR_CODES` 全部 16 键，缺一即红 | `pnpm test -t 文案` | locale |
-| AC-0004-58 | 缺键回退 en，界面上不出现裸键名 | `pnpm test -t 文案` | locale |
+| AC-0004-57 | 文案表覆盖 `ERROR_CODES` 全部 16 键、六种守卫 / 8 条提示 / 11 个界面键，缺一即红 | `pnpm vitest run --project node tests/unit/client-locales.spec.ts` | locale |
+| AC-0004-58 | zh 与 en 键集合完全相等；源码引用的键都能查到，界面上不出现裸键名 | `pnpm vitest run --project node tests/unit/client-locales.spec.ts` | locale |
 | AC-0004-59 | 只向 `ROUTES.optimize` / `cancel` / `templates` 发请求 | `pnpm test -t 零遥测` | transport |
-| AC-0004-60 | 体积：gzip 字节数 < 60.00 KiB，脚本未判红 | `pnpm build && pnpm check:size` | size |
-| AC-0004-61 | 判红条件仍是 `>=` 61440 字节，未改阈值 | `grep -n BUDGET_BYTES` | source |
+| AC-0004-60 | 体积：gzip 增量（`current − 基线`）< 60.00 KiB，脚本未判红；基线缺失即失败 | `pnpm build && pnpm check:size` | size |
+| AC-0004-61 | 判红条件仍是 `>=` 61440 字节，未改阈值、无豁免开关 | `grep -n BUDGET_BYTES scripts/check-client-size.mjs` | source |
 | AC-0004-62 | 全量门禁绿：lint、类型、测试、构建、体积 | `pnpm verify` | log |
 | AC-0004-63 | 真机：按钮→优化→替换→撤回，草稿逐字可控 | `人工项` | issue |
 | AC-0004-64 | 真机：preview 中改草稿不静默覆盖，停留 idle | `人工项` | issue |
@@ -283,10 +294,10 @@ interface RunHeaderView {
 | replace | `tests/client/replace.spec.ts` |
 | undo | `tests/client/undo-stack.spec.ts` |
 | transport | `tests/client/transport.spec.ts` |
-| locale | `tests/client/locale.spec.ts` |
+| locale | `tests/unit/client-locales.spec.ts`（M1：字典在 `src/client/locales.ts`，此处做键集合完备性门） |
 | loader | `tests/client/module-loader.spec.ts` |
-| size | `pnpm check:size` 输出的 KiB 数值 |
-| source | `scripts/check-client-size.mjs` |
+| size | `pnpm check:size` 输出里的「增量」B 数值（`current − 基线`） |
+| source | `scripts/check-client-size.mjs`（`BUDGET_BYTES` 常量与判红行）与 `scripts/client-size-baseline.json` |
 | log | `pnpm verify` 退出码与输出 |
 | issue | issue 评论（本仓库 issue，不进正文、不进仓库） |
 
@@ -354,13 +365,27 @@ interface RunHeaderView {
 | `MetaEvent` 缺 includeContext 回执，§10 的「未携带会话上下文」无数据源 | 契约源维护者（D9b） | 0002/0003 定稿时补字段或明确归属；补前不提示 |
 | PRD §8.2 写「丢弃」后停留 preview | PRD 维护者（D10/D11） | 本规格按用户意图取「→ idle 并清空坞」（AC-0004-50） |
 | `draftRev` 比对到 `setDraft` 之间无原子写回 | 客户端实现者 | rc.5 是否有带 revision 的写入口；不可得则保留 §6 写回后复核 |
-| 体积口径：PRD §3.4 要相对基线增量，`check:size` 只测绝对值 | 构建脚本维护者 | 同 profile 双构建取差值（0001 §8 已记）；改口径前不放宽 |
+| 体积口径：PRD §3.4 要相对基线增量，`check:size` 只测绝对值 | 构建脚本维护者 | **M1 已收口**：改为 `current − 基线 >= 61440` 判红，基线 = 同 profile 未启用本插件时的模块外壳 gzip 字节数（`scripts/client-size-baseline.json`，可 `--measure-baseline` 复算）；阈值与豁免口径不变，见 §3.8 与 `docs/dev/client-size.md` |
 | 撤回条在 applied 之外的可见性（栈非空即显示）PRD 未定义 | PRD 维护者（D10/D11） | 本规格取「栈非空即显示」（AC-0004-37、AC-0004-46） |
 
 八项都不阻塞本切片开工：判定条件与拒绝行为已可执行，未决处只影响文档口径与提示文案。
 
 ## 8. 变更记录
 
+- 2026-12-04 · v1.1 · 评审修复后的四处口径回写：①AC-0004-13「点击即 streaming」与 §3.3 的
+  「ready 即 streaming」对齐为：客户端点击通过守卫后立即进入 streaming（请求在途即禁用触发键），
+  ready 帧只做重复置位，不等 delta；§3.3 的 ready 起点是服务端视角的下限，二者不冲突；
+  ②删除 `onDone` 里 §8.2 之外的「done 且草稿已变 → idle」迁移，统一由 `syncInput` 在 preview 态
+  按 §8.2「草稿被外部修改 → idle」处理；③AC-0004-15 的「发送键」指本插件的 ✨ 触发键：插件不调用
+  宿主 `submit()`（恒 0 次），宿主 composer 的发送键不在插件控制范围，AC 判定不变；
+  ④`UndoEntry` 增加可选 `appliedText` / `appliedRev`，随撤回栈持久化，刷新后草稿未变可直接撤回，
+  旧数据缺省这两个字段时退回二次确认 · 对应评审 P3/P4/P5/P7
+- 2026-12-03 · v1 · rc.5 取证后的两处口径回写：①`locale/*.json` 的 `text` 段宿主不读
+  （`dsh-app-boot/src/package-meta.ts` 的 `readPluginMeta` 只读 `meta`），文案字典改为
+  `src/client/locales.ts` + `ctx.locale.register(NS, { zh, en })`，`locale/*.json` 仅留 `meta`；
+  ②体积门由 bundle gzip 绝对值改为「相对基线增量」（`current − 基线 >= 61440` 判红，阈值与豁免不变），
+  基线落 `scripts/client-size-baseline.json` 并可 `--measure-baseline` 复算。AC-57/58/60/61 的证据落点同步更新 ·
+  规格 0005 §3.3 的 `text` 段口径按同一结论留 M2 回写
 - 2026-12-03 · v0 · 首次落盘：两槽位注册、六种守卫、五态状态机、流式结果坞与用量「未提供」口径、
   替换的 `draftRev` 二次确认、撤回栈（N=10 / 10 分钟 / sessionStorage）、文案表与体积口径，
   67 条验收标准 · 依据 PRD §3.1 / §3.4 / §8.2 / §10 / §11.2 与规格 0003、`contracts/`

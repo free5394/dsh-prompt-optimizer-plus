@@ -1,0 +1,7 @@
+{
+  "gzipBytes": 141,
+  "rawBytes": 159,
+  "definition": "同一 tsdown 客户端配置下，空 entry（同 profile 未启用本插件）产出的模块外壳的 gzip -9 字节数",
+  "how": "node scripts/check-client-size.mjs --measure-baseline --write（构建空 entry 后 gzip -9，步骤见 docs/dev/client-size.md）",
+  "measuredAt": "2026-12-03"
+}

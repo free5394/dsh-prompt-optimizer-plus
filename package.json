@@ -66,10 +66,12 @@
     "test": "vitest run",
     "check:vendor": "node scripts/sync-upstream.mjs --check",
     "sync-manifest": "node scripts/sync-upstream.mjs --manifest --from .scratch/prompt-optimizer",
-    "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm check:size && pnpm check:vendor && pnpm check:licenses && pnpm check:contracts",
+    "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm check:size && pnpm check:vendor && pnpm check:templates && pnpm check:licenses && pnpm check:contracts",
     "check:licenses": "node scripts/check-licenses.mjs",
     "gen:contracts": "node --experimental-strip-types --no-warnings scripts/gen-contracts-doc.mjs",
+    "gen:templates": "node scripts/gen-template-catalog.mjs",
     "check:contracts": "node --experimental-strip-types --no-warnings scripts/gen-contracts-doc.mjs --check",
+    "check:templates": "node scripts/gen-template-catalog.mjs --check",
     "check:size": "node scripts/check-client-size.mjs",
     "prepack": "node scripts/stage-pack.mjs"
   },

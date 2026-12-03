@@ -7,6 +7,27 @@
 
 ## [Unreleased]
 
+### 新增
+
+- 宿主接线（规格 0002 §3.2、0003 §3）：`src/host/index.ts` 导出 schemastery `Config` 并实现 `apply()` ——
+  注册三条路由、接入 `ctx.connection` 信任栅栏、把 `ctx.llm` 的异步模型元数据预取成同步 `ModelCatalog`、
+  按 `sessionId` 读取会话模型与上下文、把 `StreamChunk` 映射成引擎的 `LlmChunk`
+
+### 变更
+
+- 体积门从「bundle gzip 绝对值 < 60 KiB」改为「**相对基线增量** < 60 KiB」：`current − 基线 >= 61440`
+  判红，阈值仍是 60 KiB、仍以 `>=` 判红、不加豁免（AC-0004-60 / AC-0004-61）。基线是同一 profile
+  未启用本插件时的模块外壳 gzip 字节数，记在 `scripts/client-size-baseline.json`
+- 客户端文案字典定稿在 `src/client/locales.ts`，由 `ctx.locale.register('prompt-optimizer-plus', { zh, en })`
+  注册；`locale/*.json` 只保留宿主会读的 `meta` 段（rc.5 取证，规格 0004 §8）
+
+### 新增
+
+- 文案字典完备性门 `tests/unit/client-locales.spec.ts`：16 条错误码、六种守卫、8 条提示码、11 个界面键
+  在 zh / en 逐键齐平，源码引用的静态键与动态键前缀全部可查，缺一即红（AC-0004-57 / AC-0004-58）
+- 体积门的基线与复算工具：`scripts/client-size-baseline.json`、`scripts/check-client-size.mjs --measure-baseline`
+  与 `docs/dev/client-size.md`；`tests/unit/client-size.spec.ts` 覆盖判红边界与基线缺失
+
 ### 计划中
 
 - 规格 0002–0005：引擎适配、宿主路由、客户端交互、设置与 i18n

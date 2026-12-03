@@ -57,7 +57,7 @@ pnpm install --frozen-lockfile --store-dir "$PWD/.scratch/pnpm-store"
 | `pnpm typecheck` | `tsc --noEmit`，覆盖 `src/`、`contracts/`、`tests/`、构建配置 | 每次改契约 |
 | `pnpm lint` | oxlint，要求 0 warning 0 error | 提交前 |
 | `pnpm test` | vitest 两个 project：`node`（契约与脚本）与 `client`（jsdom） | 提交前 |
-| `pnpm check:size` | 客户端 bundle gzip 增量预算（< 60 KiB），需先 build | 改客户端后 |
+| `pnpm check:size` | 客户端 bundle 的 gzip **相对基线增量** < 60 KiB（口径与复算见 [client-size.md](client-size.md)），需先 build | 改客户端后 |
 | `pnpm check:vendor` | 校验 `UPSTREAM.json` 自洽 + vendor 正文指纹（离线，CI 就跑这条） | 改 vendor 前后 |
 | `node scripts/sync-upstream.mjs --check --from .scratch/prompt-optimizer` | 额外对着上游检出逐字节核对清单（pnpm 会把 `--from` 当自己的参数，所以直调脚本） | 怀疑清单被改过 |
 | `pnpm sync-manifest` | 按 `.scratch/prompt-optimizer` 重算指纹（幂等） | 升级上游后（只在有检出时） |
@@ -83,7 +83,7 @@ CI 定义在 `.github/workflows/ci.yml`，与本地命令一一对应：
 | 1 | 代码风格 | `pnpm lint` | 生效（0 warning 0 error） |
 | 2 | 类型与行为 | `pnpm typecheck && pnpm test` | 生效（node + jsdom 双 project） |
 | 3 | vendor 指纹 | `pnpm check:vendor` | 生效；正文按规格 0002 的实现前置引入后，自动变成真正的逐字节门 |
-| 4 | 构建与客户端体积 | `pnpm build && pnpm check:size` | 生效（gzip 增量预算 60 KiB） |
+| 4 | 构建与客户端体积 | `pnpm build && pnpm check:size` | 生效（增量 = gzip − 基线，`>= 61440` 判红；口径见 [client-size.md](client-size.md)） |
 | 5 | 依赖许可白名单 | `pnpm check:licenses` | 生效：生产依赖 4 个，均 MIT |
 | 6 | 契约文档一致性 | `pnpm check:contracts` | 生效：与 `contracts/` 零 diff |
 
