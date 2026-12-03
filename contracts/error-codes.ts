@@ -2,7 +2,8 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  *
  * 错误码与 HTTP 状态的唯一源（PRD §10 错误码表）。契约源约束：零运行时依赖，
- * 不 import 任何模块；文案不在这里，zh/en 文案在 locale/*.json 按 code 查表。
+ * 不 import 任何模块。这里只有码与状态，**没有文案**：面向用户的文案由界面层
+ * 按 code 查表（规格 0004），契约层不重复定义，也就不会出现两份不一致的措辞。
  *
  * M1 起 docs/dev/contracts.md 由本文件生成，PRD 的表格改为指针（D9b）。
  */

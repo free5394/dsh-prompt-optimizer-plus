@@ -6,7 +6,7 @@
  *
  * 五类事件：
  * - ready：连接已建立、尚未产出内容（首帧哨兵，客户端据此切到 streaming）
- * - meta：路由结论（provider / model / 降级与省略参数）
+ * - meta：路由结论（provider / model / 模型路由降级与省略参数 / 模板回落）
  * - delta：增量正文，可 0..N 次
  * - done：正常结束，携带 usage 与耗时
  * - error：任何失败路径都以 error 收尾，不呈现为截断的假成功
@@ -20,7 +20,10 @@ export type RouteSource = 'settings' | 'default' | 'fallback'
 
 export interface RouteInfo {
   source: RouteSource
-  /** 降级说明：例如设置里的模板 id 失效、回退到该 mode 的默认模板。 */
+  /**
+   * 模型路由降级：例如设置里的独立模型对不可用，落到了默认或后备路由。
+   * 与「模板回落」是两件事，按 GLOSSARY 的用词分开记录。
+   */
   degraded?: boolean
   /** 因模型不支持而未下发的参数名，例如 temperature。 */
   omittedParams?: readonly string[]
@@ -31,7 +34,8 @@ export interface MetaEvent {
   provider: string
   model: string
   route: RouteInfo
-  warning?: string
+  /** 模板回落：设置的模板 id 失效，落到了该 mode 的默认模板。与模型路由降级无关。 */
+  templateFallback?: boolean
 }
 
 export interface DeltaEvent {

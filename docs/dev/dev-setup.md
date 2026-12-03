@@ -58,8 +58,9 @@ pnpm install --frozen-lockfile --store-dir "$PWD/.scratch/pnpm-store"
 | `pnpm lint` | oxlint，要求 0 warning 0 error | 提交前 |
 | `pnpm test` | vitest 两个 project：`node`（契约与脚本）与 `client`（jsdom） | 提交前 |
 | `pnpm check:size` | 客户端 bundle gzip 增量预算（< 60 KiB），需先 build | 改客户端后 |
-| `pnpm check:vendor` | 校验 `UPSTREAM.json` 自洽 + vendor 正文指纹 | 改 vendor 前后 |
-| `pnpm sync-manifest` | 按 `.scratch/prompt-optimizer` 重算指纹（幂等） | 升级上游后 |
+| `pnpm check:vendor` | 校验 `UPSTREAM.json` 自洽 + vendor 正文指纹（离线，CI 就跑这条） | 改 vendor 前后 |
+| `node scripts/sync-upstream.mjs --check --from .scratch/prompt-optimizer` | 额外对着上游检出逐字节核对清单（pnpm 会把 `--from` 当自己的参数，所以直调脚本） | 怀疑清单被改过 |
+| `pnpm sync-manifest` | 按 `.scratch/prompt-optimizer` 重算指纹（幂等） | 升级上游后（只在有检出时） |
 | `pnpm check:licenses` | 门 5 占位：**M0 显式 SKIP 并退出 1** | 只在 CI 里带 `continue-on-error` 跑 |
 | `pnpm check:contracts` | 门 6 占位：**M0 显式 SKIP 并退出 1** | 同上 |
 | `pnpm verify` | 除 5、6 两道 SKIP 门之外逐个串跑（lint → typecheck → test → build → check:size → check:vendor） | 提交前一次过 |
@@ -99,15 +100,23 @@ CI 打成红灯。补齐时删掉 `continue-on-error`、把步骤换成真实命
 export DSH_HOME=$PWD/.scratch/dsh-home          # 一次性 DSH 家目录
 PROFILE=po-smoke
 
-# 1) 建 profile 并装本地包（走 pnpm，forward 给 profile 目录）
+# 1) 从出厂模板建 profile —— 空模板没有 web app，启动时会静默无事发生
+dsh --profile "$PROFILE" --from-default-profile web --dump-config > /dev/null
+
+# 2) 装本地包（走 pnpm，forward 给 profile 目录）
 dsh plugin --profile "$PROFILE" add "$PWD"
 
-# 2) 校验插件行已被组合进 profile 树（不启动服务、不需要模型凭据）
+# 3) 校验插件行已被组合进 profile 树（不启动服务、不需要模型凭据）
 dsh --profile "$PROFILE" --dump-config | grep -n prompt-optimizer-plus
 
-# 3) 需要真正启动时（可选）
-dsh --profile "$PROFILE" web --port 3099
+# 4) 真正启动：app 参数直接跟在 profile 后面，没有 web 子命令
+dsh --profile "$PROFILE" --port 3099 --host 127.0.0.1
+# → dsh web: http://127.0.0.1:3099/?token=<token>
+# 带 token 访问才不是 401；直接访问会被拒，这是预期行为
 ```
+
+判据：日志里只有那一行 URL，`error` / `warn` 计数为 0；带 token 跟随重定向首页返回 200。
+写成 `dsh --profile <p> web` 会得到 `error: too many arguments`，别踩。
 
 冒烟结论（含日期、组合、结论、证据链接）写进 `docs/dev/compat-matrix.md`，
 不写「通过」以外的猜测词。缺真实模型凭据时，模型调用一律记「未执行」。

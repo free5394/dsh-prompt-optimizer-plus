@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest'
 
 import { CONFIG_DEFAULTS, CONFIG_RANGES } from '../../contracts/config'
 import { ERROR_CODES } from '../../contracts/error-codes'
+import type { MetaEvent, ServerEventType } from '../../contracts/ndjson-events'
 import { ROUTES } from '../../contracts/routes'
 
 const PRD_CONFIG_KEYS = [
@@ -77,5 +78,37 @@ describe('路由契约', () => {
 
   it('optimize 与 cancel、templates 不重名', () => {
     expect(new Set(Object.values(ROUTES)).size).toBe(3)
+  })
+})
+
+describe('事件契约', () => {
+  it('meta 事件把「模型路由降级」与「模板回落」分成两个字段', () => {
+    // 两者含义不同（GLOSSARY：回退/降级专指模型路由），混成一个布尔值会让
+    // 客户端无法区分「模型换了」和「模板换了」，也说不清到底降级了什么。
+    const degraded: MetaEvent = {
+      type: 'meta',
+      provider: 'deepseek',
+      model: 'deepseek-chat',
+      route: { source: 'fallback', degraded: true },
+    }
+    const fallback: MetaEvent = { ...degraded, route: { source: 'settings' }, templateFallback: true }
+
+    expect(degraded.route.degraded).toBe(true)
+    expect(degraded.templateFallback).toBeUndefined()
+    expect(fallback.templateFallback).toBe(true)
+    expect(fallback.route.degraded).toBeUndefined()
+  })
+
+  it('五类事件都有可判别的 type', () => {
+    const types: ServerEventType[] = ['ready', 'meta', 'delta', 'done', 'error']
+    expect(new Set(types).size).toBe(5)
+  })
+})
+
+describe('错误码契约', () => {
+  it('只有码与状态，没有文案字段：文案归界面层', () => {
+    for (const spec of Object.values(ERROR_CODES)) {
+      expect(Object.keys(spec)).toEqual(['status'])
+    }
   })
 })

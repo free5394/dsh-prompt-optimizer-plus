@@ -8,15 +8,16 @@
 - 每行四列：**版本 / 组合 / 结论 / 证据**（规格 0001 §3.6，列序与列名固定）。
 - 结论只允许三种取值：**通过 / 不通过 / 未执行**。缺凭据、缺环境、只跑了半条链路，一律写「未执行」。
 - 「通过」只由实测产生，不由推理产生；同一版本每次重测都新增一行，不覆盖旧行。
-- 证据优先给可点开的链接（CI 运行、issue 评论）；本机实测给命令与关键输出行号。
+- 证据优先给可点开的链接（CI 运行、issue 评论）；本机实测给命令与关键输出。
 
 ## 2. 矩阵
 
 | 版本 | 组合 | 结论 | 证据 |
 | --- | --- | --- | --- |
-| `0.2.2-rc.5` | node `24.22.3` / pnpm `12.23.0` / 一次性 profile `po-smoke` / 本包 `0.0.1`（空插件）/ `DSH_HOME` 隔离在 `.scratch/dsh-home` | 通过 | 2026-12-03：`dsh plugin --profile po-smoke add "$PWD"` 装包成功；`dsh --profile po-smoke --dump-config` 退出 0，输出第 372–374 行为 `# == dsh-prompt-optimizer-plus` / `- id: prompt-optimizer-plus` / `name: dsh-prompt-optimizer-plus`（bundle patch 已组合进 profile 树，见 §3.1） |
-| `0.2.2-rc.5` | 同上 + 启动 web 应用并访问 HTTP 端口 | 未执行 | 2026-12-03：`dsh --profile po-smoke web --port 3099` 在无 TTY 环境下未在 20 s 内就绪，日志为空，curl 取不到响应；受测环境缺少浏览器与真实模型凭据，结论不予推定（见 §4） |
-| `0.2.2-rc.5` | 同上 + 真实模型路由（`ctx.llm.stream` 流式优化） | 未执行 | 依赖规格 0002 / 0003 的实现，M0 无调用路径；M1 首次集成后按真实 provider 回包补测 |
+| `0.2.2-rc.5` | node `24.22.3` / pnpm `12.23.0` / 一次性 profile `po-smoke`（空模板）/ 本包 `0.0.1` / `DSH_HOME` 隔离在 `.scratch/dsh-home` | 通过 | 2026-12-03：`dsh plugin --profile po-smoke add "$PWD"` 装包成功；`dsh --profile po-smoke --dump-config` 退出 0，第 372–374 行为 `# == dsh-prompt-optimizer-plus` / `- id: prompt-optimizer-plus` / `name: dsh-prompt-optimizer-plus`（bundle patch 已组合，见 §3.1） |
+| `0.2.2-rc.5` | node `24.22.3` / 一次性 profile `po-web`（`--from-default-profile web` 出厂模板）/ 本包 `0.0.1` 以 link 装入 / 端口 `3099` | 通过 | 2026-12-03：启动 4 s 就绪，日志仅一行 `dsh web: http://127.0.0.1:3099/?token=…`，`error`、`warn` 计数为 0；带 token 跟随重定向取首页 HTTP 200、41551 字节；首页启动载荷中出现 `prompt-optimizer-plus` 一次（客户端插件已登记，见 §3.2） |
+| `0.2.2-rc.5` | 同上 + 在浏览器里看输入框旁是否真的出现按钮、点开是否真的出面板 | 未执行 | 本机无浏览器与图形环境，只验到「启动无错、插件已登记」，没有验到渲染（见 §3.3） |
+| `0.2.2-rc.5` | 同上 + 真实模型路由（`ctx.llm.stream` 流式优化） | 未执行 | 依赖规格 0002 / 0003 的实现，M0 无调用路径；M1 集成后按真实 provider 回包补测 |
 
 ## 3. 证据记录
 
@@ -37,11 +38,33 @@ dsh --profile po-smoke --dump-config | grep -n -A2 prompt-optimizer-plus
 被正确读取、`name` 能在 profile 的 `node_modules` 里解析到本包时，组合后的树才会出现它。
 `--dump-config` 不挂载插件，所以它证明的是「包与 patch 的形状被宿主接受」，不是「插件运行时行为正确」。
 
-### 3.2 未执行项与收口人
+### 3.2 真启动（`0.2.2-rc.5`，2026-12-03）
+
+```bash
+export DSH_HOME=$PWD/.scratch/dsh-home
+dsh --profile po-web --from-default-profile web --dump-config > /dev/null   # 建 profile
+dsh plugin --profile po-web add "$PWD" --store-dir "$PWD/.scratch/pnpm-store"
+dsh --profile po-web --port 3099 --host 127.0.0.1 < /dev/null > .scratch/boot.log 2>&1 &
+# → 4 s 后日志出现：dsh web: http://127.0.0.1:3099/?token=<43 字符>
+# → 带 token 跟随重定向：HTTP 200，index.html 41551 字节
+# → index.html 内 prompt-optimizer-plus 出现 1 次
+# → 日志内 error|warn 匹配 0 行
+```
+
+两个容易踩的坑，记在这里省下一次排查：
+
+1. **App 不接受 `web` 子命令**。`dsh --profile <p> web` 会报
+   `error: too many arguments. Expected 0 arguments but got 1: web.`；
+   app 参数直接跟在 profile 后面。
+2. **空模板 profile 启动不了**。`dsh plugin add` 默认初始化出的 profile 没有 web app，
+   启动时静默无事发生（既不监听端口，也不打日志）。要验启动必须先用
+   `--from-default-profile web` 从出厂模板重建 profile。
+
+### 3.3 未执行项与收口人
 
 | 未执行项 | 收口人 | 补齐方式 |
 | --- | --- | --- |
-| web 应用真启动 + 客户端 bundle 在浏览器里被 `__ModuleLoader__` 装载 | 客户端实现者 | 有桌面/浏览器环境时跑 `dsh --profile <tmp> web`，看控制台无报错、插件出现在设置页 |
+| 浏览器内渲染：按钮出现在 `conversation.input.right`、面板在 `conversation.input.dock` | 客户端实现者 | 有图形环境时打开一次，确认两处槽位都在，截图留证 |
 | 真实模型流式优化 | 引擎适配实现者 | 配好 provider 后跑一次 optimize，记录 provider/model/耗时/是否产出正文 |
 
 两项都在 M1 的冒烟 checklist 里（`docs/dev/test-plan.md`，D11 落盘），不在 M0 的验收范围。

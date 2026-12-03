@@ -114,9 +114,11 @@ evaluation、image、video、image-optimize 家族，以及 `PromptService` / `L
 2. `node scripts/sync-upstream.mjs --manifest --from <上游检出目录>` 按清单路径重算 sha256；
    连续跑两次不产生 diff（幂等）。
 3. `node scripts/sync-upstream.mjs --check` 校验清单自洽（commit 形态、path 无重复、fileCount 一致），
-   并对 `vendor/` 内已存在的上游正文逐字节比对；任一漂移即列出文件并退出 1。
+   并按 §3.1 的落点规则（`template/…`、`templates/…`）找到 `vendor/` 内已存在的上游正文逐字节比对；
+   任一漂移即列出文件并退出 1。加上 `--from <上游检出目录>` 时，再对着锁定的 commit 逐字节核对清单本身。
+   **不要**用上游原路径去 join：上游路径是 `packages/core/src/services/template/…`，与 vendor 落点不是同一棵树。
 4. M0 的 `vendor/` 内只有 `UPSTREAM.json`，没有上游正文（正文随 M1 首次集成引入），
-   因此 `--check` 此时报告「37 个待 M1 引入正文」；正文入库后同一命令自动变成真正的指纹门。
+   因此 `--check` 此时报告「37 个待 M1 引入正文」；正文按 §3.1 布局入库后，同一命令自动变成真正的指纹门。
 5. golden 快照（PRD §11.1）：对每条模板 × 固定样例渲染，比对结果哈希；与指纹校验互补——指纹保字节，快照保语义。
 
 ## 5. 生态取证仓（12 个同类插件）

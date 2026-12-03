@@ -16,7 +16,7 @@ export type ReasoningEffortSetting = 'lowest' | 'session'
 export interface Config {
   /** system / user 决定模板家族；设置是唯一权威，请求体同名参数 P0 忽略。 */
   mode: TemplateMode
-  /** 内置模板 id；失效时回退该 mode 的默认模板并给 warning。 */
+  /** 内置模板 id；失效时落到该 mode 的默认模板，并在 meta 事件上标 templateFallback。 */
   templateId: string
   /** 输出语言；auto 按草稿 CJK 占比（≥20% 判 zh）检测。 */
   outputLanguage: OutputLanguage
