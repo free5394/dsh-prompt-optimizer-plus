@@ -110,7 +110,8 @@ describe('AC-0002-21 事件顺序', () => {
       ),
     )
 
-    expect(events.map((e) => e.type)).toEqual(['meta', 'done'])
+    expect(events.map((e) => e.type)).toEqual(['meta', 'delta', 'done'])
+    expect(events[1]).toEqual({ type: 'delta', text: '# 角色\n你是教练' })
   })
 })
 
@@ -200,14 +201,38 @@ describe('AC-0002-26 超时、取消与回退', () => {
     expect(events.at(-1)).toMatchObject({ type: 'error', code: 'E_TIMEOUT' })
   })
 
-  it('主路由失败时用回退对再试一次，并补一条 fallback 的 meta', async () => {
+  it('主路由报错时不回退，直接把错误交给调用方', async () => {
     const seen: LlmCall[] = []
     const events = await collect(
       invokeOptimization(
         {
           stream: (call) => {
             seen.push(call)
-            if (call.provider === 'primary') return throwingStream(new Error('boom'))
+            return throwingStream(new Error('boom'))
+          },
+        },
+        {
+          ...base,
+          candidates: [
+            { provider: 'primary', model: 'm1', source: 'settings' },
+            { provider: 'backup', model: 'm2', source: 'fallback' },
+          ],
+        },
+      ),
+    )
+
+    expect(seen.map((c) => c.provider)).toEqual(['primary'])
+    expect(events.at(-1)).toMatchObject({ type: 'error', code: 'E_UPSTREAM_5XX' })
+  })
+
+  it('主路由零产出时才用回退对，并补一条 fallback 的 meta', async () => {
+    const seen: LlmCall[] = []
+    const events = await collect(
+      invokeOptimization(
+        {
+          stream: (call) => {
+            seen.push(call)
+            if (call.provider === 'primary') return streamOf([{ type: 'text-delta', text: '   ' }])
             return streamOf([{ type: 'text-delta', text: '回退结果' }])
           },
         },

@@ -11,6 +11,7 @@
 import type { DeltaEvent, DoneEvent, ErrorEvent, MetaEvent, RouteInfo, UsageInfo } from '../../../contracts/ndjson-events'
 import { ERROR_CODES, type ErrorCode } from '../../../contracts/error-codes'
 import type { RequestMessage } from './assemble'
+import { mapFailure, type ErrorMapping, type UpstreamFailure } from './errors'
 import { normalizeOutput } from './normalize'
 
 export type EngineEvent = MetaEvent | DeltaEvent | DoneEvent | ErrorEvent
@@ -63,7 +64,9 @@ export interface InvokeDeps {
 interface AttemptResult {
   readonly text: string
   readonly usage?: UsageInfo
-  readonly error?: { code: ErrorCode; message: string }
+  readonly error?: ErrorMapping
+  /** 有错误以外的「无正文」原因，供回退判定与最终文案使用。 */
+  readonly empty?: 'blank' | 'tool-call'
 }
 
 /** 一次尝试的产出：正常结束、空产出、或映射后的错误。 */
@@ -88,23 +91,30 @@ export async function* invokeOptimization(
   const first = input.candidates[0]!
   yield { type: 'meta', provider: first.provider, model: first.model, route: input.route }
 
-  const attempt = await runAttempt(deps, input, primary, (text) => text)
-  if (!attempt.error && attempt.text !== '') {
+  const attempt = await runAttempt(deps, input, primary)
+  if (attempt.error) {
+    yield errorEvent(attempt.error.code, attempt.error.message)
+    return
+  }
+  if (attempt.text !== '') {
+    yield { type: 'delta', text: attempt.text }
     yield { type: 'done', ...(attempt.usage ? { usage: attempt.usage } : {}), elapsedMs: elapsed(startedAt) }
     return
   }
 
-  // 主路由失败或零产出：用回退模型对再试一次，一次为限（PRD §6.6）。
+  // 只有「零正文」才换回退模型，一次为限（AC-0002-17、PRD §6.6）；真错误直接报错，不再重试。
   if (!fallback) {
-    yield attempt.error ? errorEvent(attempt.error.code, attempt.error.message) : errorEvent('E_EMPTY_OUTPUT', '模型没有产出可用正文')
+    yield emptyOutputEvent(attempt.empty)
     return
   }
 
-  const retried = await runAttempt(deps, input, fallback, (text) => text)
-  if (retried.error || retried.text === '') {
-    yield retried.error
-      ? errorEvent(retried.error.code, retried.error.message)
-      : errorEvent('E_EMPTY_OUTPUT', '回退模型也没有产出可用正文')
+  const retried = await runAttempt(deps, input, fallback)
+  if (retried.error) {
+    yield errorEvent(retried.error.code, retried.error.message)
+    return
+  }
+  if (retried.text === '') {
+    yield emptyOutputEvent(retried.empty)
     return
   }
 
@@ -115,16 +125,20 @@ export async function* invokeOptimization(
     model: fallback.model,
     route: { ...input.route, source: 'fallback', degraded: true, degradedReason: 'fallback-used' },
   }
-  const normalized = normalizeOutput(retried.text)
-  yield { type: 'delta', text: normalized.text }
+  yield { type: 'delta', text: retried.text }
   yield { type: 'done', ...(retried.usage ? { usage: retried.usage } : {}), elapsedMs: elapsed(startedAt) }
+}
+
+function emptyOutputEvent(empty: AttemptResult['empty']): ErrorEvent {
+  return empty === 'tool-call'
+    ? errorEvent('E_EMPTY_OUTPUT', '模型返回了工具调用，没有正文')
+    : errorEvent('E_EMPTY_OUTPUT', '模型没有产出可用正文')
 }
 
 async function runAttempt(
   deps: InvokeDeps,
   input: InvokeInput,
   candidate: InvokeCandidate,
-  pass: (text: string) => string,
 ): Promise<AttemptResult> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), input.timeoutMs)
@@ -147,7 +161,7 @@ async function runAttempt(
     })
 
     for await (const chunk of stream) {
-      if (chunk.type === 'text-delta') text += pass(chunk.text)
+      if (chunk.type === 'text-delta') text += chunk.text
       else if (chunk.type === 'usage') usage = chunk.usage
       else if (chunk.type === 'tool-call') toolCall = true
       else if (chunk.type === 'finish' && chunk.reason === 'tool_call') toolCall = true
@@ -155,28 +169,41 @@ async function runAttempt(
   } catch (cause) {
     clearTimeout(timer)
     input.signal.removeEventListener('abort', onAbort)
-    return { text, error: classifyFailure(cause, input.signal.aborted) }
+    return { text, error: mapFailure(classifyFailure(cause, input.signal.aborted)) }
   }
 
   clearTimeout(timer)
   input.signal.removeEventListener('abort', onAbort)
 
-  if (toolCall) return { text: '', error: { code: 'E_EMPTY_OUTPUT', message: '模型返回了工具调用，没有正文' } }
+  if (toolCall) return { text: '', empty: 'tool-call', ...(usage ? { usage } : {}) }
 
   const normalized = normalizeOutput(text)
-  if (normalized.text === '') return { text: '' }
+  if (normalized.text === '') return { text: '', empty: 'blank', ...(usage ? { usage } : {}) }
   return { text: normalized.text, ...(usage ? { usage } : {}) }
 }
 
-function classifyFailure(cause: unknown, callerAborted: boolean): { code: ErrorCode; message: string } {
-  if (callerAborted) return { code: 'E_CANCELLED', message: '请求已取消' }
-  if (cause instanceof Error) {
-    if (cause.name === 'AbortError' || cause.name === 'TimeoutError') {
-      return { code: 'E_TIMEOUT', message: '模型调用超时' }
-    }
-    return { code: 'E_UPSTREAM_5XX', message: cause.message }
+function classifyFailure(cause: unknown, callerAborted: boolean): UpstreamFailure {
+  if (callerAborted) return { kind: 'cancelled' }
+  if (cause instanceof Error && (cause.name === 'AbortError' || cause.name === 'TimeoutError')) {
+    return { kind: 'timeout' }
   }
-  return { code: 'E_UPSTREAM_5XX', message: '模型调用失败' }
+  const status = statusOf(cause)
+  if (status !== undefined) return { kind: 'llm', code: codeOf(cause), status }
+  return { kind: 'network' }
+}
+
+function statusOf(cause: unknown): number | undefined {
+  if (typeof cause !== 'object' || cause === null) return undefined
+  const status = (cause as { status?: unknown }).status
+  return typeof status === 'number' ? status : undefined
+}
+
+function codeOf(cause: unknown): string {
+  if (typeof cause === 'object' && cause !== null) {
+    const code = (cause as { code?: unknown }).code
+    if (typeof code === 'string') return code
+  }
+  return 'unknown'
 }
 
 function errorEvent(code: ErrorCode, message: string): ErrorEvent {
