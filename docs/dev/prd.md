@@ -1,11 +1,12 @@
 # PRD：dsh-prompt-optimizer-plus —— 将 linshenkx/prompt-optimizer 集成到 DSH 0.2.2-rc.5 的提示词优化插件
 
-- 版本：v1.0（研发评审稿）
-- 日期：2026-11-24
+- 版本：v1.1（评审修订稿）
+- 日期：2026-12-03（首版 2026-11-24）
 - 目标平台：DeepSeek Harness（DSH）`0.2.2-rc.5`，Web GUI profile
 - 许可证：**AGPL-3.0-only**（因内嵌 AGPL 上游代码，整插件继承，见 §9）
 - npm 包名：`dsh-prompt-optimizer-plus`（已核实可用；`dsh-prompt-optimizer` 已被占用）
-- 取证基线：13 个仓库已浅克隆至 `.scratch/dsh-prompt-optimizer/repos/`（2026-11-24）；DSH 契约取自本机 `@deepseek-ai/dsh@0.2.2-rc.5` 的 cordis 教程文档与各插件源码交叉验证。文中「待确认」项均无法从公开资料/本地证据确认。
+- 取证基线：13 个仓库（12 个同类插件 + 1 个上游）的清单、commit 与文件指纹固化在 `docs/dev/vendor-manifest.md`，该文件是唯一权威；`.scratch/` 仅为本机临时目录，不入库。DSH 契约取自本机 `@deepseek-ai/dsh@0.2.2-rc.5` 的 subsystem 文档与各插件源码交叉验证。
+- 标记约定：「⚠ 待取证」表示结论尚未由本机证据确认；无标记的需求视为已确认或已决定。术语以根目录 `GLOSSARY.md` 为准。
 
 ---
 
@@ -19,7 +20,7 @@
 
 以**库内嵌（选择性 vendoring）**方式将 prompt-optimizer 的文本优化能力集成为 DSH Web GUI 插件：
 
-1. composer 一键优化：system/user 双模式 + 内置双语模板库，结果流式预览，可替换/复制/撤回，草稿零丢失。
+1. composer 一键优化：system/user 双模式 + 内置双语模板库，结果流式预览，可替换/复制/撤回；替换不静默覆盖并发编辑，原草稿在本次页面会话内可恢复（F5）。
 2. 零配置：默认复用 DSH 当前会话模型与凭据，浏览器不接触任何 API key。
 3. 差异化：P1 提供迭代优化版本链、多模型对比与 `/po` 斜杠命令。
 4. 合规开源发布：整插件 AGPL-3.0-only，履行全部 copyleft 义务。
@@ -49,26 +50,26 @@
 
 | #   | 需求              | 说明                                                                                                                                     |
 | --- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| F1  | composer 优化按钮   | 注入 `conversation.input.right` 槽位，✨ 图标；草稿为空/超长/仅附件时本地拒绝并提示；进行中可点击取消                                                                     |
-| F2  | system/user 双模式 | 对应上游 `optimize` / `user-optimize` 模板家族；模式选择持久化到设置                                                                                      |
-| F3  | 内置模板库           | vendoring 上游三家族双语文本：optimize 8 组、user-optimize 6 组、iterate 3 组（P0 仅暴露前两家族，iterate 供 P1）；模板下拉选择，默认 general-optimize / user-prompt-basic |
-| F4  | 流式结果预览          | 结果坞（`conversation.input.dock`）流式上屏；显示模型名、耗时、token 用量（provider 未报告时显示「未提供」，不虚构 0）                                                       |
-| F5  | 替换 / 复制 / 撤回    | 替换仅写回草稿不发送；原草稿入撤回栈（内存级，最近 N=10 次），撤回条一键还原；复制走剪贴板                                                                                       |
-| F6  | 模型路由            | 优先级：设置独立模型对 → 当前会话选择 → 宿主默认模型（agentDefaultModel）；全部走 `ctx.llm.stream`，凭据留在宿主                                                           |
-| F7  | 会话上下文增强         | 默认开启、可关；仅取近期 user 消息，条数/字符上限（默认 20 条 / 32k 字符）；使用上游 context 模板变体                                                                       |
-| F8  | 设置页             | schemastery `Config` 导出，全字段 `.volatile()`，宿主 SettingsForms 自动渲染；修改下一次请求生效（见 §6）                                                        |
-| F9  | 错误处理与草稿安全       | 任何失败路径草稿不变；错误码映射为可读文案（zh/en）；详见 §10                                                                                                    |
-| F10 | i18n            | zh/en 双语文案，走宿主 locale 服务；模板语言跟随输出语言设置                                                                                                  |
+| F1  | composer 优化按钮 | 注入 `conversation.input.right`（list 基数，可与同类插件并存），✨ 图标；守卫视见 §10（空/超 20k 字符/仅附件/命令 chip/忙）；进行中可点击取消 |
+| F2  | system/user 双模式 | 对应上游 `optimize` / `user-optimize` 模板家族；设置项是唯一持久权威，请求体中的 `mode` 在 P0 被忽略（§8.1） |
+| F3  | 内置模板库 | vendoring 上游三家族双语文本（清单与计数以 `docs/dev/vendor-manifest.md` 为准），P0 仅暴露 optimize / user-optimize 两家族；下拉元数据由 `GET /templates` 提供，模板正文只在宿主侧；默认 general-optimize / user-prompt-basic；`templateId` 失效时回退该 mode 默认模板并给 warning |
+| F4  | 流式结果预览 | 结果坞（`conversation.input.dock`）流式上屏；显示模型名、耗时、token 用量（provider 未报告时显示「未提供」，不虚构 0） |
+| F5  | 替换 / 复制 / 撤回 | 替换仅写回草稿不发送；替换前比对 `draftRev`，草稿已在等待期间被修改则不静默覆盖（二次确认后才覆盖）；原草稿入撤回栈（N=10 次，每次 ≤20k 字符，sessionStorage 持久，含 10 分钟内的刷新恢复）；撤回条一键还原；复制走剪贴板 |
+| F6  | 模型路由 | P0 两级：设置独立模型对 → 宿主默认模型（`agentDefaultModel`）；会话级选择的可读面 ⚠ 待取证，取证通过后插为中间级；全部走 `ctx.llm.stream`，`provider`/`model` 成对必填，凭据留在宿主；命中非文本或不可用模型时继续回退并在 `meta.route` 标注降级原因 |
+| F7  | 会话上下文增强 | 默认开启、可关；仅取 user 消息，从最近往前累加，命中 20 条或 32k 字符即停，不抽稀；排除当前草稿与宿主系统提示；路由落在非当前会话 provider 时默认关闭并需显式勾选（§3.4 隐私）；使用上游 context 模板变体 |
+| F8  | 设置页 | schemastery `Config` 导出，全字段 `.volatile()`，宿主 SettingsForms 自动渲染；修改下一次请求生效（见 §6） |
+| F9  | 错误处理与草稿安全 | 任何失败路径草稿不变；错误码按 §10 表映射为 zh/en 可读文案 |
+| F10 | i18n | 界面文案保证 zh/en，缺失语言回退 en，走宿主 locale 服务；模板语言、输出语言、界面语言是三个独立概念（§7、`GLOSSARY.md`） |
 
 ### 3.2 P1
 
 | #   | 需求         | 说明                                                   |
 | --- | ---------- | ---------------------------------------------------- |
 | F11 | 迭代优化 + 版本链 | 上游 `iterate` 家族；对上次结果附修订意见再优化；内存级版本链（原文/各版本并列查看），不落盘 |
-| F12 | 多模型对比      | 同一草稿并发发往 2–3 个已配置模型，结果并列预览择优替换；每列独立取消                |
-| F13 | `/po` 斜杠命令 | Web GUI 聊天框内第二入口，经 `commands` 服务注册；结果只进预览，不入会话历史     |
-| F14 | 可选持久化历史    | 显式 opt-in（首次完成时询问，参照 polish 先例）；存储位置与机制**待确认**（§14）  |
-| F15 | 快捷键        | 默认关闭，opt-in（避免全局按键惊扰，参照 rewriter 先例）                 |
+| F12 | 多模型对比 | 同一草稿并发发往 2–3 个已配置模型，结果并列预览择优替换；每列独立取消；按「1 次用户动作 = 1 个并发额度」计，内部并行 ≤3，走对比专用上限（§3.4） |
+| F13 | `/po` 斜杠命令 | Web GUI 聊天框内第二入口，经 `commands` 服务注册；目标态是结果只进预览、不入会话历史。⚠ 待取证：命令通道是否支持不提交消息的纯 UI 命令；不支持则降级为「结果填入草稿」 |
+| F14 | 可选持久化历史 | 显式 opt-in（首次完成时询问，参照 polish 先例）；存储位置与机制 ⚠ 待取证（§14） |
+| F15 | 快捷键 | 默认关闭，opt-in（避免全局按键惊扰，参照 rewriter 先例）；配置字段 `shortcutEnabled` 属 P1 预留，P0 不渲染 |
 
 ### 3.3 P2（远期评估）
 
@@ -76,11 +77,11 @@ CLI/TUI 入口（slash command 复用宿主路由）、变量提取与 `{{变量
 
 ### 3.4 非功能需求
 
-- **性能**：按钮点击到首 token 目标 < 3s（取决于所配模型）；客户端 bundle 增量 gzip < 60 KB；宿主侧无新增常驻进程/端口。
-- **安全**：宿主路由过 connection 信任栅栏 + loopback 兜底；请求体上限 256 KB；并发上限（默认 2，超限 429 不排队）；浏览器零凭据。
-- **隐私**：草稿（及开启时的会话上下文）仅发往用户配置的模型端点；P0 默认零落盘；零遥测。
+- **性能**：按钮点击到首 token 目标 < 3s（取决于所配模型）。客户端 bundle 增量口径：干净 profile 下仅打包 client entry、gzip -9、与同 profile 未启用本插件的基线对比，增量 < 60 KB；该预算含 `/templates` 元数据，不含模板正文。宿主侧无新增常驻进程/端口。
+- **安全**：宿主路由过 connection 信任栅栏 + loopback 兜底；请求体上限 256 KB；并发口径：1 次用户动作消耗 1 个额度，进程级同时在飞 ≤2，超限 429 不排队；多模型对比内部并行 ≤3，走对比专用上限，不占用该额度；浏览器零凭据。
+- **隐私**：草稿（及开启时的会话上下文）仅发往本次路由选定的模型端点。路由落在非当前会话 provider 时，该 provider 上默认关闭上下文携带，用户需显式勾选并确认外发范围。**零落盘指插件自身不持久化任何草稿、结果或上下文**；优化结果写入草稿后由宿主既有的草稿持久化机制保存，属宿主行为，须在 README 明示。零遥测。
 - **兼容**：`engines.dsh: ">=0.2.2-rc.5 <0.3.0"`；Node >= 22；无 webServer 的组合中路由缺席但插件不拖垮启动。
-- **可维护**：vendor 目录逐字保留上游文本，附上游 commit 指纹与同步脚本；上游漂移可检测。
+- **可维护**：vendor 目录逐字保留上游文本，清单与指纹见 `docs/dev/vendor-manifest.md`；语义一致性以 golden 快照为基准；上游漂移由同步脚本检测。
 
 ---
 
@@ -94,7 +95,8 @@ dsh-prompt-optimizer-plus
 ├─ cordis.patch.yml        # insert: { id: prompt-optimizer-plus, name: dsh-prompt-optimizer-plus }
 ├─ src/host/               # Node 半区（exports "."）
 │  ├─ index.ts             # name/inject=['llm']/Config/apply；软依赖 ctx.inject 懒挂载
-│  ├─ routes.ts            # POST /prompt-optimizer-plus/optimize（NDJSON 流）; GET /models
+│  ├─ routes.ts            # POST .../optimize（NDJSON 流）; GET .../models; GET .../templates
+│  ├─ template-catalog.ts  # 构建期生成的模板元数据注册表（id/family/双语名/默认），正文留在 vendor
 │  ├─ trust.ts             # connection.requestRejection + loopback 兜底（surfishs 范本）
 │  ├─ orchestrator.ts      # 组装 TemplateContext → 处理模板 → ctx.llm.stream → 归一化输出
 │  ├─ model-route.ts       # 设置对 → 会话 → agentDefaultModel；推理档位钳低
@@ -114,12 +116,13 @@ dsh-prompt-optimizer-plus
 数据流（P0 主路径）：
 
 ```
-草稿 → 客户端本地守卫(空/长度/忙) → POST /prompt-optimizer-plus/optimize
-  → trust 栅栏 → 读 volatile 设置快照 → 路由解析 → (可选)会话上下文采集
+草稿 → 客户端本地守卫(空/超长/仅附件/命令 chip/忙) → 记录 draftRev → POST .../optimize
+  → trust 栅栏 → 读 volatile 设置快照 → 路由解析（可降级）→ (可选)上下文采集与裁剪
   → vendor TemplateProcessor.processTemplate(template, context) → Message[]
-  → ctx.llm.stream(messages, {temperature, maxTokens, reasoningEffort, signal})
-  → 输出归一化(去围栏/前缀/空结果拒绝) → NDJSON 事件(meta/delta/done/error)
-  → 结果坞流式渲染 → 用户选择 替换|复制|丢弃 → 替换时原草稿入撤回栈
+  → ctx.llm.stream({provider, model, messages, system?, temperature?, maxTokens, reasoningEffort, signal})
+  → 输出归一化(去围栏/前缀/空结果拒绝/拒 tool-call) → NDJSON 事件(meta/delta/done/error)
+  → 结果坞流式渲染 → 用户选择 替换|复制|丢弃
+  → 替换前比对 draftRev（变更则二次确认）→ 原草稿入撤回栈 → 写回草稿
 ```
 
 ---
@@ -151,7 +154,7 @@ dsh-prompt-optimizer-plus
 
 ### 5.3 上游同步
 
-`scripts/sync-upstream.mjs`：按 UPSTREAM.json 固定的 repo+commit 拉取清单文件、比对指纹、报告漂移；升级上游 = 显式改 commit + 跑模板回归测试（§11）。上游 develop 分支持续活跃（取证日仍有推送），P0 锁定单一 commit。
+`scripts/sync-upstream.mjs`：按 `vendor/UPSTREAM.json`（与 `docs/dev/vendor-manifest.md` 同源）固定的 repo+commit 拉取清单文件、比对指纹、报告漂移；升级上游 = 显式改 commit + 重生成 golden 快照 + 跑模板回归（§11）。上游 develop 分支持续活跃，P0 锁定单一 commit。
 
 ---
 
@@ -164,7 +167,7 @@ dsh-prompt-optimizer-plus
 3. **设置契约（rc.5 硬约束）**：导出 `Config`（schemastery）；**每个可调字段必须 `.volatile()`**，否则 SettingsForms.describe() 丢弃该项、write() 拒绝；volatile 字段运行时是引用 cell（`.get()`），**每次请求重新取值**，不得缓存启动快照；枚举字段用宽松 string + 使用处归一化（防旧配置值撞严格 union 导致整行解析失败）。schemastery 必须放 dependencies 而非 peer（profile autoInstallPeers:false，Y1X1n issue #5 实证）。
 4. **客户端半区**：`dsh.client: { platform:"web", inject:[ "@deepseek-ai/dsh-client-ui-conversation", "@deepseek-ai/dsh-client-locale" ] }`；bundle 以 `window.__ModuleLoader__.load({id, factory(require)})` 形态交付，React 由宿主提供（peer optional）；槽位 `conversation.input.right`（按钮）与 `conversation.input.dock`（结果坞/撤回条）。
 5. **信任栅栏**：路由先问 `ctx.connection.requestRejection`（Host/Origin + 会话 Cookie），再跑结构型 loopback 兜底；宿主已放行时不重复判 Origin/Sec-Fetch（桌面壳桥接 fetch 无这些头，surfishs trust.ts 范本）。
-6. **模型调用纪律**：`ctx.llm.stream` + 截止时间 + 调用方取消双检 + 终止 finish 校验 + 拒绝 tool-call 输出（官方 session-title 辅助调用同款纪律）；推理档位默认钳最低（优化是格式化元任务）；输出预算覆盖 reasoning tokens（polish 教训：预算不足推理模型只思考不产出）。
+6. **模型调用纪律**：`ctx.llm.stream({provider, model, ...})`（两者成对必填）+ 截止时间 + 调用方取消双检 + 终止 finish 校验 + 拒绝 tool-call 输出（官方 session-title 辅助调用同款纪律）；推理档位默认取该模型支持的最低档（优化是格式化元任务），取不到则省略；模型不支持采样参数时省略 `temperature` 而非强行下发；`maxTokens` 是否含 reasoning tokens ⚠ 待取证（M0 实测），实测前按「含 reasoning」保守配置预算（polish 教训：预算不足推理模型只思考不产出）。
 7. **版本声明**：`engines.dsh` 与 `dsh.compatibility` 写实测范围 `>=0.2.2-rc.5 <0.3.0`，附 `dshReleases` 实测矩阵（oss-prompt-optimizer 先例）；发布前在 rc.5 临时 profile 上做 boot 验证 + 真实模型冒烟。
 
 ---
@@ -173,23 +176,27 @@ dsh-prompt-optimizer-plus
 
 全部 `.volatile()`，宿主设置页热生效；profile 层可经 cordis.patch.yml `config:` 覆盖。
 
-| 键                | 类型/默认                      | 说明                            |
-| ---------------- | -------------------------- | ----------------------------- |
-| mode             | string / "user"            | "system" 或 "user"，选择模板家族      |
-| templateId       | string / ""（按 mode 取默认）    | 内置模板 id                       |
-| language         | string / "auto"            | 输出语言 auto/zh/en；auto 跟随草稿语言检测 |
-| useCustomModel   | boolean / false            | 开启独立优化模型                      |
-| provider / model | string / ""                | 独立模型对，两者须同时给出                 |
-| fallbackModel    | string / ""                | 主路由零产出即失败时的回退对（Y1X1n 先例）      |
-| includeContext   | boolean / true             | 携带会话近期 user 消息                |
-| temperature      | number / 0.2 (0–2)         | 低温格式化任务                       |
-| maxTokens        | number / 8192 (1024–32768) | 覆盖推理+正文预算                     |
-| autoMaxTokens    | boolean / true             | 按输入长度上浮输出预算                   |
-| timeoutSeconds   | number / 120 (10–600)      | 整调用截止                         |
-| reasoningEffort  | string / "lowest"          | lowest/session                |
-| shortcutEnabled  | boolean / false            | P1 快捷键开关                      |
+| 键                | 类型/默认                      | 说明                                                            |
+| ---------------- | -------------------------- | ------------------------------------------------------------- |
+| mode             | string / "user"            | "system" 或 "user"，选择模板家族；设置项是唯一权威，请求体同名参数 P0 忽略               |
+| templateId       | string / ""（按 mode 取默认）    | 内置模板 id；失效时回退该 mode 默认模板并给 warning                            |
+| outputLanguage   | string / "auto"            | 输出语言 auto/zh/en；auto 按草稿 CJK 占比检测（≥20% 判 zh，否则 en，混排取多数）     |
+| useCustomModel   | boolean / false            | 开启独立优化模型                                                      |
+| provider / model | string / ""                | 独立模型对：须同时给出或同时为空，只给一个视为配置错误                                   |
+| fallbackProvider | string / ""                | 回退模型对的 provider，与 `fallbackModel` 成对                           |
+| fallbackModel    | string / ""                | 回退模型对的 model，与 `fallbackProvider` 成对；仅在主路由零产出失败时启用一次         |
+| includeContext   | boolean / true             | 携带会话近期 user 消息；路由落在非当前会话 provider 时默认 false                     |
+| temperature      | number / 0.2 (0–2)         | 低温格式化任务；模型不支持采样参数时不下发该参数                                      |
+| maxTokens        | number / 8192 (1024–32768) | 输出预算；是否包含 reasoning tokens ⚠ 待取证（M0 实测），实测前按包含处理                |
+| autoMaxTokens    | boolean / true             | 按输入长度上浮：`clamp(4096 + ceil(inputChars / 2), 4096, min(modelContext * 0.5, 32768))`；用户显式设置的 maxTokens 不被覆盖 |
+| timeoutSeconds   | number / 120 (10–600)      | 整调用截止                                                         |
+| reasoningEffort  | string / "lowest"          | lowest / session；lowest = 该模型支持的最低档，取不到则不传                    |
+| shortcutEnabled  | boolean / false            | P1 预留字段，P0 不渲染                                                |
+| debugLog         | boolean / false            | profile 层调试日志：仅记正文长度与模板 id，不落盘正文                               |
 
-运行上限（并发 2、body 256 KB、草稿 20k 字符、上下文 20 条/32k 字符）不作为用户设置暴露，仅 profile 层可调（rewriter 先例：防暴露值被写入绕过钳制）。
+运行上限（进程级在飞 2、对比并行 3、body 256 KB、草稿 20k 字符、上下文 20 条/32k 字符）不作为用户设置暴露，仅 profile 层可调（rewriter 先例：防暴露值被写入绕过钳制）。
+
+模板语言（`templateLanguage`，zh/en）决定选用哪份模板正文，默认跟随宿主 locale、缺失回退 en；它与输出语言（`outputLanguage`）、界面语言（`uiLocale`）相互独立，不得互换使用。
 
 ---
 
@@ -198,14 +205,44 @@ dsh-prompt-optimizer-plus
 ### 8.1 线协议
 
 `POST /prompt-optimizer-plus/optimize`
-请求：`{ draft, mode, templateId?, language?, provider?, model?, includeContext?, sessionId? }`
-响应：NDJSON 事件流 `{type:"meta",model,route}` → `{type:"delta",text}`\* → `{type:"done",usage?,elapsedMs}` | `{type:"error",code,message}`；中途失败可报告，不呈现为截断的假成功。
-`GET /prompt-optimizer-plus/models`：可路由模型清单（会话可能选着图像模型，面板需自行选择，polish 先例）。
+
+请求：`{ draft, draftRev, includeContext?, sessionId?, provider?, model? }`
+
+- `provider` / `model` 仅供 P1 多模型对比使用；P0 忽略该字段，路由一律由设置与宿主默认决定，服务端校验并禁止客户端指定任意 provider。
+- `mode` / `templateId` / `outputLanguage` 以设置为准，P0 不进请求体。
+
+响应：NDJSON 事件流
+
+- `{type:"meta", provider, model, route:{source:"settings"|"default"|"fallback", degraded?, omittedParams?}, warning?}`
+- `{type:"delta", text}` × N
+- `{type:"done", usage?:{promptTokens?, completionTokens?}, elapsedMs}`
+- `{type:"error", code, message}`
+
+`usage` 字段缺失表示 provider 未报告（界面显示「未提供」，不补 0）；中途失败必须走 `error` 事件，不呈现为截断的假成功。
+
+`GET /prompt-optimizer-plus/models`：可路由模型清单，形状 `{ provider, model, label, capabilities:{ text, reasoning } }[]`；会话可能选着图像模型，面板需自行选择（polish 先例）。
+
+`GET /prompt-optimizer-plus/templates`：模板元数据 `{ id, family, name:{zh,en}, default }[]`，不含模板正文。
 
 ### 8.2 交互状态机
 
-idle → guarding（本地校验）→ streaming（可取消；按钮转取消态）→ preview（替换/复制/丢弃/重新生成）→ applied（撤回条常驻至草稿被编辑或发送）→ idle。
-失败任意态 → error（可读文案 + 重试按钮），草稿全程不被宿主修改。
+| 状态 | 事件 | 守卫 | 迁移 |
+| --- | --- | --- | --- |
+| idle | 点 ✨ | 守卫视通过（§10） | → streaming |
+| idle | 草稿空 / 超 20k 字符 / 仅附件 / 命令 chip / 已有在飞请求 | — | 停留 idle，本地提示 |
+| streaming | 点取消或 AbortSignal 触发 | — | → error(E_CANCELLED)，丢弃已收内容 |
+| streaming | 点发送 | 发送键禁用 | 不迁移，tooltip「优化进行中」 |
+| streaming | 收到 done 且正文非空 | 归一化后有正文 | → preview |
+| streaming | 收到 error / 空产出 / tool-call 输出 | — | → error |
+| preview | 点替换 | `draftRev` 未变 | → applied，原草稿入撤回栈 |
+| preview | 点替换 | `draftRev` 已变 | 二次确认；确认后 → applied 并压栈，取消则停留 preview |
+| preview | 点复制 / 丢弃 / 重新生成 | — | 停留 preview（重新生成回到 streaming） |
+| preview | 草稿被外部修改（含另一标签页） | — | → idle，提示「草稿已变化，预览已丢弃」 |
+| applied | 点撤回 | 栈非空 | 还原草稿 → idle，撤回条消失 |
+| applied | 草稿被编辑或发送 | — | → idle，清空本次预览态（栈保留） |
+| error | 点重试 | 参数快照仍有效 | → streaming（复用发起时快照，不重读设置） |
+
+全部状态：草稿只由用户动作（替换/撤回）改写；任何失败路径草稿不变。
 
 ---
 
@@ -216,7 +253,7 @@ idle → guarding（本地校验）→ streaming（可取消；按钮转取消�
 1. 插件仓库与 npm 包整体以 **AGPL-3.0-only** 发布；package.json `license` 字段一致；随包分发完整 LICENSE 文本。
 2. 保留上游版权声明（Copyright (C) 2025 linshenkx）；vendor 目录附 NOTICE：来源 repo、commit、文件清单、AGPL 声明。
 3. 对上游文件的任何修改逐处标注修改说明与日期（AGPL §5）。
-4. npm 分发即提供对应源码：仓库公开 + 包内附源码获取指引；发布产物与仓库 tag 一一对应。
+4. npm 分发即提供对应源码：包内附完整可构建源码（`src/`、`vendor/`、`scripts/`、构建配置与 lockfile），仓库公开；发布产物与仓库 tag 一一对应。不以「源码获取指引」单独履约。
 5. AGPL §13 网络交互条款：若未来以托管服务形态提供修改版，须向网络用户提供修改版源码获取入口；P0 本地插件形态下随包源码即满足，PRD 记录该义务以防形态演化时遗漏。
 6. 依赖合规：zod(MIT)、schemastery 等宽松许可依赖与 AGPL 兼容；不得引入许可冲突依赖（CI 加 license 检查）。
 7. 不搬用任何 MIT 插件的实现代码（仅借鉴设计思想），避免混入额外声明义务；polish（AGPL-3.0-or-later）代码如引用需按其许可保留声明——P0 不引用其代码。
@@ -225,21 +262,44 @@ idle → guarding（本地校验）→ streaming（可取消；按钮转取消�
 
 ## 10. 错误处理、日志与异常场景
 
-| 场景                 | 处置                                                           |
-| ------------------ | ------------------------------------------------------------ |
-| 草稿空/超长/仅附件/命令 chip | 客户端本地拒绝，不发请求                                                 |
-| 无任何可用模型路由          | 宿主 503 + 引导文案「请先在设置中配置模型」                                    |
-| 会话选中图像模型           | /models 面板提示改选文本模型；不静默失败                                     |
-| 上游 401/403/429/5xx | 映射错误码 → 可读文案；429 提示稍后再试；不自动重试计费调用（fallbackModel 仅零产出失败时启用一次） |
-| 超时/用户取消            | AbortController 贯穿 stream；取消后草稿不变、面板显示已取消                    |
-| 空产出/纯推理无正文         | 归一化层拒绝空结果，报「模型未产出正文，建议提高 maxTokens 或换模型」                     |
-| 输出带围栏/标签前缀         | 归一化剥离（qwh 先例正则）；不因此拒绝好结果                                     |
-| 并发超限               | 429 不排队（Y1X1n 先例：排队只会让额度消耗更晚爆发）                              |
-| 模板渲染失败             | 上游 TemplateValidationError 透传为配置错误文案，指明模板 id                 |
-| 信任栅栏拒绝             | 401/403 直返，不消耗模型调用                                           |
-| 插件加载失败             | 硬依赖仅 llm；软依赖缺席逐功能降级并 logger.warn 一次性告警                       |
+| 场景 | 处置 |
+| --- | --- |
+| 草稿空 / 超 20k 字符 / 仅附件 / 命令 chip / 已有在飞请求 | 客户端本地拒绝，不发请求，守卫视区分文案 |
+| 无任何可用模型路由 | 宿主 503 + 引导文案「请先在设置中配置模型」（E_NO_ROUTE） |
+| 路由命中非文本或不可用模型 | 按 F6 继续回退，`meta.route.degraded` 标注原因，结果坞提示「已改用 X」；全部不可用才 503 |
+| 独立 provider 未授权携带上下文 | 该 provider 上 `includeContext` 强制 false，并在结果坞注明「未携带会话上下文」 |
+| 上下文 + 草稿超出模型窗口 | 先按比例削减上下文至 0，仍超则 E_CONTEXT_TOO_LONG，不截断草稿 |
+| 上游 401/403/429/5xx | 映射为 E_PROVIDER_AUTH / E_RATE_LIMIT / E_UPSTREAM_5XX；不自动重试计费调用（fallback 仅在零产出失败时启用一次） |
+| 超时 / 用户取消 | AbortSignal 贯穿 stream；取消后草稿不变、面板显示已取消（E_TIMEOUT / E_CANCELLED） |
+| 空产出 / 纯推理无正文 | 归一化层拒绝空结果，报 E_EMPTY_OUTPUT「模型未产出正文，建议提高 maxTokens 或换模型」 |
+| 输出带围栏 / 标签前缀 | 归一化剥离（qwh 先例正则）；不因此拒绝好结果 |
+| 模型返回 tool-call | 归一化层拒绝并报 E_EMPTY_OUTPUT，不把工具调用当正文 |
+| 并发超限 | 429 不排队（Y1X1n 先例：排队只会让额度消耗更晚爆发） |
+| 模板渲染失败 | TemplateValidationError → E_TEMPLATE_INVALID，文案指明模板 id |
+| 模板 id 失效 | 回退该 mode 默认模板，`meta.warning` 提示，不报错 |
+| 信任栅栏拒绝 | E_TRUST_REJECTED 直返，不消耗模型调用 |
+| 插件加载失败 | 硬依赖仅 llm；软依赖缺席逐功能降级并 logger.warn 一次性告警 |
 
-日志：走宿主 `ctx.logger`；默认仅记录请求 id、路由、耗时、错误码，**不记录草稿与结果正文**；调试开关（profile 层）开启后可记录正文长度与模板 id，仍不落盘正文。零遥测。
+**错误码表**（实现与契约测试共用，文案随 `uiLocale` 输出 zh，缺失语言回退 en）：
+
+| code | HTTP | 场景 | 文案要点 |
+| --- | --- | --- | --- |
+| E_DRAFT_EMPTY | 400 | 草稿为空 | 请先输入草稿 |
+| E_DRAFT_TOO_LONG | 413 | 草稿 > 20k 字符 | 草稿过长，请精简后再试 |
+| E_BODY_TOO_LARGE | 413 | 请求体 > 256 KB | 请求过大 |
+| E_TRUST_REJECTED | 401/403 | 信任栅栏拒绝 | 请求来源不受信任 |
+| E_NO_ROUTE | 503 | 无可用模型 | 请先在设置中配置模型 |
+| E_CONTEXT_TOO_LONG | 413 | 草稿 + 上下文超模型窗口 | 上下文过长，请减少携带条数 |
+| E_TEMPLATE_INVALID | 500 | 模板渲染失败 | 模板配置有误（含模板 id） |
+| E_PROVIDER_AUTH | 502 | 上游 401/403 | 模型凭据无效或过期 |
+| E_RATE_LIMIT | 429 | 上游 429 | 请求过于频繁，请稍后再试 |
+| E_CONCURRENCY | 429 | 进程级在飞超限 | 同时进行的优化过多，请等待当前请求结束 |
+| E_UPSTREAM_5XX | 502 | 上游 5xx | 模型服务暂时不可用 |
+| E_TIMEOUT | 504 | 整调用超时 | 优化超时 |
+| E_CANCELLED | 499 | 用户取消 | 已取消 |
+| E_EMPTY_OUTPUT | 502 | 空产出 / 纯推理无正文 / tool-call | 模型未产出正文，建议提高 maxTokens 或换模型 |
+
+日志：走宿主 `ctx.logger`；默认仅记录请求 id、路由、耗时、错误码，**不记录草稿与结果正文**；调试开关 `debugLog`（profile 层，默认 false）开启后可记录正文长度与模板 id，仍不落盘正文。零遥测。
 
 ---
 
@@ -247,16 +307,16 @@ idle → guarding（本地校验）→ streaming（可取消；按钮转取消�
 
 ### 11.1 测试分层
 
-1. **单元（vitest，node）**：vendor 处理器与上游语义一致性——断言：system 家族不渲染直作 system 消息 + raw user 追加；user/iterate 家族 mustache 渲染（Set Delimiter、helpers.toJson、条件分支）；模板注册表完整性（三家族双语成对、id 校验）。
+1. **单元（vitest，node）**：vendor 处理器与上游语义一致性——基准为 golden 快照（每条模板 × 固定样例 → 渲染结果哈希，随 vendor commit 更新）。断言：system 家族不渲染直作 system 消息 + raw user 追加；user/iterate 家族 mustache 渲染（Set Delimiter、helpers.toJson、条件分支）；模板注册表完整性（三家族双语成对、id 校验）。
 2. **契约测试**：Config 全字段 volatile；volatile cell 解包；旧枚举值宽松归一化；NDJSON 事件序列；错误码映射表全覆盖。
 3. **宿主集成（临时 profile，rc.5）**：boot 组合挂载；无 webServer 组合中插件存活且路由缺席；信任栅栏（伪造 Origin/非 loopback 拒绝）；body 上限；并发 429；mock llm 的流式/超时/取消/空产出路径。
 4. **客户端（jsdom + testing-library）**：按钮守卫、流式渲染、替换/撤回栈、失败草稿不变。
-5. **真实模型冒烟（发布门槛）**：rc.5 临时 profile + 至少 1 个真实 provider：中文草稿 user 模式、英文草稿 system 模式、上下文开关两态、取消、撤回，全部人工核对草稿安全。
-6. **上游漂移**：sync-upstream 脚本在 CI 跑指纹比对，漂移即红灯。
+5. **真实模型冒烟（发布门槛，人工执行）**：CI 只跑 mock，不访问真实 provider。发布前在 rc.5 临时 profile + 至少 1 个真实 provider 上人工执行：中文草稿 user 模式、英文草稿 system 模式、上下文开关两态、取消、撤回、替换后刷新页面撤回、图像模型降级、空产出路径；结果（日期 / provider / model / 结论）记入发布 checklist，逐项核对草稿安全。
+6. **上游漂移**：sync-upstream 脚本在 CI 跑指纹比对与 golden 快照比对，任一漂移即红灯。
 
 ### 11.2 P0 验收标准（全部满足方可发布）
 
-- [ ] rc.5 上安装→重启→按钮出现→优化→替换→撤回全链路通过，草稿零丢失（含全部失败路径）。
+- [ ] rc.5 上安装→重启→按钮出现→优化→替换→撤回全链路通过；全部失败路径草稿不变；替换后 10 分钟内刷新页面仍可撤回（F5 承诺口径）；preview 期间草稿被修改时不静默覆盖。
 - [ ] 零配置：不填任何 key，跟随会话模型完成优化。
 - [ ] 设置页所有字段可见可改，改后**下一次请求**生效（无需重启）。
 - [ ] 三家族模板逐字与锁定 commit 一致（指纹校验），system/user 语义测试全绿。
@@ -266,27 +326,29 @@ idle → guarding（本地校验）→ streaming（可取消；按钮转取消�
 
 ---
 
-## 12. 实施里程碑（假设：单人全职，无硬期限；标注为假设，待确认）
+## 12. 实施里程碑（单人全职假设；人力与期限仍待产品方确认，见 §14）
 
-| 里程碑   | 内容                                               | 预估    |
-| ----- | ------------------------------------------------ | ----- |
-| M0 定案 | vendor 清单锁定 commit、许可复核、rc.5 契约冒烟（本 PRD 取证已完成大半） | 2 天   |
-| M1 P0 | 宿主路由+编排+vendor 集成+客户端按钮/结果坞/撤回+设置+i18n+测试        | 7–9 天 |
-| M2 P1 | 迭代版本链、多模型对比、/po、opt-in 历史、快捷键                    | 5–7 天 |
-| M3 发布 | rc.5 实测矩阵、真实模型冒烟、合规清单核对、npm 发布 + GitHub 开源       | 2 天   |
+| 里程碑   | 内容                                                       | 预估     |
+| ----- | -------------------------------------------------------- | ------ |
+| M0 定案 | `docs/dev/vendor-manifest.md` 固化清单与指纹、许可复核、rc.5 契约冒烟、maxTokens/推理语义实测 | 3 天    |
+| M1 P0 | 宿主路由（含 `/templates`）+ 编排 + vendor 集成 + 客户端按钮/结果坞/撤回 + 设置 + i18n + 测试 | 10–12 天 |
+| M2 P1 | 迭代版本链、多模型对比、`/po`、opt-in 历史、快捷键                        | 5–7 天  |
+| M3 发布 | rc.5 实测矩阵、真实模型冒烟（人工）、合规清单核对、npm 发布 + GitHub 开源        | 2 天    |
 
 ---
 
 ## 13. 风险与缓解
 
-| 风险                                | 等级    | 缓解                                                    |
-| --------------------------------- | ----- | ----------------------------------------------------- |
-| 上游 develop 快速演进导致 vendor 漂移       | 中     | 锁定 commit + 同步脚本 + CI 指纹门禁；升级走显式 PR                   |
-| DSH rc 线契约再漂移（服务名/设置 API 历史已漂移多次） | 中     | 硬依赖最小化 + 双名等待 + 结构型接口探测（smart-prompt 先例）+ 发布前 boot 验证 |
-| AGPL 传染被误解为可宽松发布                  | 高（合规） | §9 义务清单进发布 checklist，CI license 检查                    |
-| 推理模型预算耗尽只产出思考                     | 中     | 预算覆盖 reasoning + 钳低推理档 + 空产出显式报错                      |
-| 上游模板对 DSH 场景过长/过重                 | 低     | 默认选 basic/general 轻量模板；重型模板留给用户显式选择                   |
-| 与已装同类插件槽位/路由冲突                    | 低     | 路由/槽位 id 全部带插件前缀；README 声明互斥建议                        |
+| 风险                                | 等级    | 缓解                                                                  |
+| --------------------------------- | ----- | ------------------------------------------------------------------- |
+| 上游 develop 快速演进导致 vendor 漂移       | 中     | 锁定 commit + `vendor-manifest.md` + golden 快照 + CI 指纹门禁；升级走显式 PR    |
+| DSH rc 线契约再漂移（服务名/设置 API 历史已漂移多次） | 中     | 硬依赖最小化 + 双名等待 + 结构型接口探测（smart-prompt 先例）+ 发布前 boot 验证             |
+| AGPL 传染被误解为可宽松发布                  | 高（合规） | §9 义务清单进发布 checklist，CI license 检查                                  |
+| 推理模型预算耗尽只产出思考                     | 中     | 预算覆盖 reasoning + 取最低推理档 + 空产出显式报错（E_EMPTY_OUTPUT）                     |
+| 上游模板对 DSH 场景过长/过重                 | 低     | 默认选 basic/general 轻量模板；重型模板留给用户显式选择                                  |
+| 与已装同类插件界面重复（槽位本身不冲突）           | 中     | 两个槽位均为 list 基数可并存；真实风险是多个 ✨ 按钮并列，README 给出共存说明与关闭建议                   |
+| 会话内容经独立模型外发给第三方 provider          | 中（隐私） | 该 provider 上默认关闭上下文携带 + 首次开启需显式确认                                     |
+| 模板元数据面缺失导致 F3 卡住                 | 低     | 以 `GET /templates` 为准，M1 首日完成联调                                        |
 
 ---
 
@@ -295,8 +357,12 @@ idle → guarding（本地校验）→ streaming（可取消；按钮转取消�
 1. **P1 持久化历史的宿主存储机制**：rc.5 是否向插件提供官方 KV/文件存储服务，抑或需插件自管 profile 目录文件——本机证据未覆盖，M2 前取证。
 2. **多模型对比的模型清单来源**：`agentDefaultModel`/`settings` 中已配置 provider 清单的完整枚举面（polish 的 /models 路由实现可参考，但 rc.5 上的服务面需实测）。
 3. **上游模板中依赖 conversationMessages/toolsContext 的 context 变体**在仅取 user 消息的裁剪上下文下的效果回归——M1 用真实模型评估，必要时 P0 仅启用非 context 变体。
-4. **实施人力/期限**：本 PRD 里程碑为单人假设，需产品方确认。
+4. **实施人力/期限**：本 PRD 里程碑为单人假设（M1 10–12 天），需产品方确认。
 5. **DSH 官方插件市场收录要求**（catalog 字段已按 Stijnus 先例预留 summary/category）：收录审核流程待确认。
+6. **会话级模型选择的可读面**：F6 中间级的前置条件；rc.5 是否有 per-session 模型选择的读取 API，取证通过才加该级。
+7. **`maxTokens` 是否包含 reasoning tokens**：M0 用真实 provider 实测，结论回写 §7 与 §6.6。
+8. **`/po` 命令通道能力**：`commands` 服务是否支持「不提交消息、只触发 UI 预览」的命令；不支持则 F13 降级为「结果填入草稿」。
+9. **真实模型冒烟的执行人与凭据来源**：CI 不持有真实 key，需指定本机执行人与 provider。
 
 ---
 
@@ -394,3 +460,30 @@ idle → guarding（本地校验）→ streaming（可取消；按钮转取消�
 - **两条宿主通道**：HTTP 路由（10 仓）与命令/Typert 远程（A9/A10）；P0 选 HTTP 流式路由（预览体验需要流），P1 /po 走命令服务。
 - **上游集成先例**：A1 证明 AGPL 逐字移植可行且语义陷阱已知；A12 证明引擎/接线分离可行；本插件取 A1 的资产口径 + A4/A5 的 rc.5 契约口径 + A6 的兼容矩阵口径。
 - **反面教材**：A11 免认证路由不采纳；A2 早期硬依赖 webServer 事故、A4 schemastery peer 事故均已写入兼容性设计。
+
+---
+
+## 附录 B：v1.1 修订记录（2026-12-03）
+
+按评审意见逐条收敛，主要变更：
+
+1. **可复核性**：取证基线从 `.scratch/` 迁到 `docs/dev/vendor-manifest.md`；模板计数不再在正文硬编码；语义一致性改为 golden 快照。
+2. **草稿安全**（F1/F5/§8.2）：撤回栈改为 sessionStorage + 10 分钟刷新恢复；替换前比对 `draftRev`，并发编辑不静默覆盖；状态机补全为 13 条迁移。
+3. **零落盘口径**（§3.4）：明确「插件自身不落盘」；优化结果经宿主草稿持久化属宿主行为，README 须明示。
+4. **隐私边界**（F7/§3.4）：非当前会话 provider 默认关闭上下文携带，开启需显式勾选并确认外发范围。
+5. **路由**（F6/§7）：P0 降为两级（独立模型对 → `agentDefaultModel`）；`fallbackModel` 拆为 `fallbackProvider` + `fallbackModel`；图像模型改为回退并标注降级原因。
+6. **契约面**（§8.1/§10）：新增 `GET /templates`；定义 `meta.route`、`/models`、`usage` 形状；补齐 14 条错误码表。
+7. **参数语义**（§7/§6.6）：`autoMaxTokens` 给出公式；`temperature` 在模型不支持时省略；`reasoningEffort` 的 `lowest` 改为语义映射；`maxTokens` 是否含 reasoning 标为待取证。
+8. **语言三分**（F10/§7）：`templateLanguage` / `outputLanguage` / `uiLocale` 拆分；界面只保证 zh/en，缺失回退 en。
+9. **并发口径**（F12/§3.4）：1 次用户动作 = 1 个额度，进程级在飞 ≤2；多模型对比走专用上限 3。
+10. **合规**（§9）：npm 包内附完整可构建源码，不再以「获取指引」履约。
+11. **验收与冒烟**（§11）：验收项改为可复现口径；真实模型冒烟明确「CI 只跑 mock，人工 checklist 留痕」。
+12. **术语**：新增根目录 `GLOSSARY.md`，固定草稿/优化/替换/撤回/模式/模板家族等词。
+
+---
+
+## 附录 C：待补文件
+
+- `docs/dev/vendor-manifest.md`：vendor 清单、commit、文件指纹（M0 第一交付物，骨架已建）。
+- `GLOSSARY.md`：项目术语表（已建）。
+- `README.md`：「数据落盘与隐私」一节已补（插件自身零落盘、宿主草稿持久化归属）。
