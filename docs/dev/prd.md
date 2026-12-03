@@ -455,7 +455,7 @@ P0 校验族新增两条：`E_BAD_REQUEST`（请求体不可解析或缺必填�
 3. **零落盘口径**（§3.4）：明确「插件自身不落盘」；优化结果经宿主草稿持久化属宿主行为，README 须明示。
 4. **隐私边界**（F7/§3.4）：非当前会话 provider 默认关闭上下文携带，开启需显式勾选并确认外发范围。
 5. **路由**（F6/§7）：P0 降为两级（独立模型对 → `agentDefaultModel`）；`fallbackModel` 拆为 `fallbackProvider` + `fallbackModel`；图像模型改为回退并标注降级原因。
-6. **契约面**（§8.1/§10）：新增 `GET /templates`；定义 `meta.route`、`/models`、`usage` 形状；补齐 14 条错误码表。
+6. **契约面**（§8.1/§10）：新增 `GET /templates`；定义 `meta.route`、`/models`、`usage` 形状；补齐 16 条错误码表。
 7. **参数语义**（§7/§6.6）：`autoMaxTokens` 给出公式；`temperature` 在模型不支持时省略；`reasoningEffort` 的 `lowest` 改为语义映射；`maxTokens` 是否含 reasoning 标为待取证。
 8. **语言三分**（F10/§7）：`templateLanguage` / `outputLanguage` / `uiLocale` 拆分；界面只保证 zh/en，缺失回退 en。
 9. **并发口径**（F12/§3.4）：1 次用户动作 = 1 个额度，进程级在飞 ≤2；多模型对比走专用上限 3。
