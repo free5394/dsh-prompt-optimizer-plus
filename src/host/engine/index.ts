@@ -28,7 +28,8 @@ import {
 export interface EngineHost {
   readonly llm: { stream(options: LlmCall): AsyncIterable<LlmChunk> }
   readonly models: ModelCatalog
-  readonly sessionModel?: SessionModel
+  /** 按请求的 sessionId 解析会话当前模型；不可读时返回 null（规格 0002 §3.2）。 */
+  readonly sessionModel?: (sessionId: string | undefined) => SessionModel | null
 }
 
 /** 引擎依赖。`readConfig` 每次调用现读，禁止构造期缓存。 */
@@ -37,8 +38,8 @@ export interface EngineDeps {
   readonly readConfig: () => Config
   /** 模板语言（0005 规定由 uiLocale 派生）；缺省中文。 */
   readonly readTemplateLanguage?: () => TemplateLang
-  /** 当前会话；不可读时返回 undefined，上下文收集走 unavailable 降级。 */
-  readonly readSession?: () => DeriveMessagesSession | undefined
+  /** 按请求的 sessionId 取会话；不可读时返回 undefined，上下文收集走 unavailable 降级。 */
+  readonly readSession?: (sessionId: string | undefined) => DeriveMessagesSession | undefined
   /** 诊断日志；默认不进日志正文（AC-0002-28）。 */
   readonly log?: (message: string) => void
   readonly templates?: Catalog
@@ -49,7 +50,10 @@ export type { EngineEvent } from './invoke'
 
 export interface Engine {
   listTemplates(): ReturnType<Catalog['listTemplates']>
-  optimizeStream(req: { draft: string; templateId?: string }, signal: AbortSignal): AsyncIterable<EngineEvent>
+  optimizeStream(
+    req: { draft: string; templateId?: string; sessionId?: string },
+    signal: AbortSignal,
+  ): AsyncIterable<EngineEvent>
 }
 
 /** 按 `Mode` 属性选择模板家族；`mode` 已由设置页固化，这里只读不判。 */
@@ -88,7 +92,9 @@ export function createEngine(deps: EngineDeps): Engine {
         return
       }
 
-      const reader = deps.readSession ? createSessionReader(deps.readSession()) : undefined
+      const reader = deps.readSession
+        ? createSessionReader(deps.readSession(req.sessionId))
+        : undefined
       const primary = plan.candidates[0]!
       const slice = collectContext({
         enabled: config.includeContext,
@@ -121,7 +127,7 @@ export function createEngine(deps: EngineDeps): Engine {
         resolveReasoningEffort(
           config.reasoningEffort,
           deps.ctx.models,
-          deps.ctx.sessionModel ?? null,
+          deps.ctx.sessionModel?.(req.sessionId) ?? null,
           primary.provider,
           primary.model,
         ) ?? undefined

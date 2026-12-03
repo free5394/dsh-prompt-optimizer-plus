@@ -7,6 +7,12 @@
 
 ## [Unreleased]
 
+### 新增
+
+- 宿主接线（规格 0002 §3.2、0003 §3）：`src/host/index.ts` 导出 schemastery `Config` 并实现 `apply()` ——
+  注册三条路由、接入 `ctx.connection` 信任栅栏、把 `ctx.llm` 的异步模型元数据预取成同步 `ModelCatalog`、
+  按 `sessionId` 读取会话模型与上下文、把 `StreamChunk` 映射成引擎的 `LlmChunk`
+
 ### 计划中
 
 - 规格 0002–0005：引擎适配、宿主路由、客户端交互、设置与 i18n

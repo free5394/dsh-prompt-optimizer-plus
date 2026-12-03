@@ -17,7 +17,8 @@
 | `0.2.2-rc.5` | node `24.22.3` / pnpm `12.23.0` / 一次性 profile `po-smoke`（空模板）/ 本包 `0.0.1` / `DSH_HOME` 隔离在 `.scratch/dsh-home` | 通过 | 2026-12-03：`dsh plugin --profile po-smoke add "$PWD"` 装包成功；`dsh --profile po-smoke --dump-config` 退出 0，第 372–374 行为 `# == dsh-prompt-optimizer-plus` / `- id: prompt-optimizer-plus` / `name: dsh-prompt-optimizer-plus`（bundle patch 已组合，见 §3.1） |
 | `0.2.2-rc.5` | node `24.22.3` / 一次性 profile `po-web`（`--from-default-profile web` 出厂模板）/ 本包 `0.0.1` 以 link 装入 / 端口 `3099` | 通过 | 2026-12-03：启动 4 s 就绪，日志仅一行 `dsh web: http://127.0.0.1:3099/?token=…`，`error`、`warn` 计数为 0；带 token 跟随重定向取首页 HTTP 200、41551 字节；首页启动载荷中出现 `prompt-optimizer-plus` 一次（客户端插件已登记，见 §3.2） |
 | `0.2.2-rc.5` | 同上 + 在浏览器里看输入框旁是否真的出现按钮、点开是否真的出面板 | 未执行 | 本机无浏览器与图形环境，只验到「启动无错、插件已登记」，没有验到渲染（见 §3.3） |
-| `0.2.2-rc.5` | 同上 + 真实模型路由（`ctx.llm.stream` 流式优化） | 未执行 | 依赖规格 0002 / 0003 的实现，M0 无调用路径；M1 集成后按真实 provider 回包补测 |
+| `0.2.2-rc.5` | 同上 + 真实模型路由（`ctx.llm.stream` 流式优化） | 未执行 | 隔离 `DSH_HOME` 无 provider 凭据：请求已走到 `ctx.llm.stream`，上游返回 5xx 拒绝，未取到正文（见 §3.4）；有凭据环境按 §3.3 第二行补测 |
+| `0.2.2-rc.5` | node `24.22.3` / 一次性 profile `po-smoke`（`--from-default-profile web`）/ 本包 `0.0.1` / 端口 `3099` / `DSH_HOME` 隔离在 `.scratch/dsh-home` | 通过 | 2026-12-03：带会话 Cookie `GET /prompt-optimizer-plus/templates` 返回 200 `application/json`（真实目录 14 个模板，首条 `analytical-optimize`）；`POST /prompt-optimizer-plus/optimize` 返回 200 `application/x-ndjson`，事件序列 `ready` → `meta`（`provider=deepseek-official`、`model=deepseek-flash`、`route.source=default`）→ `error E_UPSTREAM_5XX`；请求体带 `provider` 返回 403；无 Cookie 返回 401（见 §3.4） |
 
 ## 3. 证据记录
 
@@ -68,6 +69,30 @@ dsh --profile po-web --port 3099 --host 127.0.0.1 < /dev/null > .scratch/boot.lo
 | 真实模型流式优化 | 引擎适配实现者 | 配好 provider 后跑一次 optimize，记录 provider/model/耗时/是否产出正文 |
 
 两项都在 M1 的冒烟 checklist 里（`docs/dev/test-plan.md`，D11 落盘），不在 M0 的验收范围。
+
+### 3.4 `apply()` 接线（`0.2.2-rc.5`，2026-12-03）
+
+```bash
+export DSH_HOME=$PWD/.scratch/dsh-home
+dsh --profile po-smoke --from-default-profile web --dump-config > /dev/null
+dsh plugin --profile po-smoke add "$PWD"
+dsh --profile po-smoke --dump-config | grep -n -A2 prompt-optimizer-plus
+dsh --profile po-smoke --port 3099 --host 127.0.0.1
+# → 启动日志仅一行 URL，error/warn 计数 0
+# → 带 token 跟随重定向：首页 HTTP 200、41584 字节
+# → GET /prompt-optimizer-plus/templates（带 Cookie）：200 application/json，14 个模板
+# → POST /prompt-optimizer-plus/optimize（带 Cookie）：
+#     {"type":"ready"}
+#     {"type":"meta","provider":"deepseek-official","model":"deepseek-flash","route":{"source":"default"}}
+#     {"type":"error","code":"E_UPSTREAM_5XX","message":"模型服务暂时不可用。"}
+# → POST 同路由带 "provider"/"model"：403
+# → GET /prompt-optimizer-plus/templates 不带 Cookie：401
+```
+
+判定依据：`templates` 200 证明 `apply()` 拿到了 `ctx.webServer` 并完成三条路由注册；`optimize` 的
+`meta` 事件证明默认模型来自 `ctx.agentDefaultModel.currentSelection()`、请求已走到 `ctx.llm.stream`；
+`E_UPSTREAM_5XX` 是隔离 `DSH_HOME` 下 provider 未登录导致的真实上游拒绝，不是接线错误。真实模型
+产出正文仍需有凭据的环境补测（§3.3 第二行）。
 
 ## 4. 为什么「未执行」也算一条
 
