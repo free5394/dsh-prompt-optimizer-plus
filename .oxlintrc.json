@@ -1,0 +1,22 @@
+{
+  "$schema": "https://raw.githubusercontent.com/oxc-project/oxc/main/npm/oxlint/configuration_schema.json",
+  "env": {
+    "es2024": true,
+    "node": true,
+    "browser": true
+  },
+  "categories": {
+    "correctness": "error",
+    "suspicious": "warn"
+  },
+  "ignorePatterns": [
+    "dist/**",
+    "vendor/**",
+    "node_modules/**",
+    ".scratch/**",
+    "coverage/**"
+  ],
+  "rules": {
+    "no-underscore-dangle": "off"
+  }
+}
