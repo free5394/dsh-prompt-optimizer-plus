@@ -194,7 +194,7 @@ async function check(options) {
   console.log(
     `✓ ${manifest.repo}@${manifest.commit.slice(0, 12)}：清单 ${paths.length} 个文件自洽` +
       (verified > 0 ? `，${verified} 个 vendor 正文指纹一致` : '，vendor 内暂无正文') +
-      (pending > 0 ? `，${pending} 个待 M1 引入正文` : '') +
+      (pending > 0 ? `，${pending} 个待实现期引入正文` : '') +
       (options.from ? `，${upstreamChecked} 个已与上游检出逐字节核对` : '') +
       `（${manifestPath}）`,
   )

@@ -289,7 +289,7 @@ AC-0002-30 的四条路径：user 模式中文草稿、system 模式英文草稿
 - 宿主接口依据：DSH 0.2.2-rc.5 的 llm 流式文档——`GenerateOptions`、`StreamChunk`、
   `TokenUsage`、`FinishReason`、`LlmFailure`、`LlmResolvedModelInfo` 与 `resolveModelInfo`。
 - 就绪门：**未过**。vendor 目前只有 `UPSTREAM.json`，37 份正文未落盘；
-  `node scripts/sync-upstream.mjs --check` 报「37 个待 M1 引入正文」。本规格可评审，
+  `node scripts/sync-upstream.mjs --check` 报「37 个待实现期引入正文」。本规格可评审，
   实现开工前必须先完成 vendor 引入，否则 AC-0002-02 无法通过。
 
 ## 6. 风险与降级

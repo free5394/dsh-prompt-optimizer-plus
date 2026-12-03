@@ -82,7 +82,7 @@ CI 定义在 `.github/workflows/ci.yml`，与本地命令一一对应：
 | --- | --- | --- | --- |
 | 1 | 代码风格 | `pnpm lint` | 生效（0 warning 0 error） |
 | 2 | 类型与行为 | `pnpm typecheck && pnpm test` | 生效（node + jsdom 双 project） |
-| 3 | vendor 指纹 | `pnpm check:vendor` | 生效；M0 无正文，M1 引入正文后自动变成真正的逐字节门 |
+| 3 | vendor 指纹 | `pnpm check:vendor` | 生效；正文按规格 0002 的实现前置引入后，自动变成真正的逐字节门 |
 | 4 | 构建与客户端体积 | `pnpm build && pnpm check:size` | 生效（gzip 增量预算 60 KiB） |
 | 5 | 依赖许可白名单 | `pnpm check:licenses` | 生效：生产依赖 4 个，均 MIT |
 | 6 | 契约文档一致性 | `pnpm check:contracts` | 生效：与 `contracts/` 零 diff |
@@ -136,7 +136,7 @@ contracts/                契约源四模块，零运行时依赖
 scripts/                  sync-upstream.mjs 等构建/同步脚本
 tests/unit/ tests/client/ 两个 vitest project 的用例
 locale/                   界面文案 zh / en
-vendor/prompt-optimizer/  UPSTREAM.json（M0 无正文正文，M1 引入）
+vendor/prompt-optimizer/  UPSTREAM.json（正文由规格 0002 的实现前置引入）
 .scratch/                 所有本机临时物：上游检出、缓存、一次性 profile（不入库）
 ```
 
