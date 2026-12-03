@@ -1,0 +1,6 @@
+# dsh-prompt-optimizer-plus bundle patch：一条宿主行，挂到 profile 的节点树。
+# 行名解析自 profile 自己的 node_modules —— 即 `dsh plugin --profile <profile> add` 的安装位置。
+# 不写实现细节、不写条件分支（规格 0001 §3.3）。
+- insert:
+    - id: prompt-optimizer-plus
+      name: dsh-prompt-optimizer-plus

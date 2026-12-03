@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Prompt Optimizer",
+    "description": "Turn a rough draft into a fuller prompt from the composer: template rendering, streaming preview, replace only after you confirm. The draft is never rewritten on any failure path."
+  }
+}

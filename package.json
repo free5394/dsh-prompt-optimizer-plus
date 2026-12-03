@@ -1,0 +1,108 @@
+{
+  "name": "dsh-prompt-optimizer-plus",
+  "version": "0.0.1",
+  "description": "DSH 插件：在会话输入区一键优化当前提示词，vendor 上游 prompt-optimizer 模板并保持逐字保真",
+  "license": "AGPL-3.0-only",
+  "author": "yyb7lzwk",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "dsh-bundle",
+    "prompt",
+    "prompt-optimizer"
+  ],
+  "homepage": "https://github.com/free5394/dsh-prompt-optimizer-plus#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/free5394/dsh-prompt-optimizer-plus.git"
+  },
+  "bugs": {
+    "url": "https://github.com/free5394/dsh-prompt-optimizer-plus/issues"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22",
+    "dsh": ">=0.2.2-rc.5 <0.3.0"
+  },
+  "packageManager": "pnpm@12.23.0",
+  "exports": {
+    ".": {
+      "types": "./dist/host/index.d.ts",
+      "default": "./dist/host/index.js"
+    },
+    "./client": {
+      "default": "./dist/client/client.js"
+    },
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "src",
+    "contracts",
+    "vendor",
+    "scripts",
+    "locale",
+    "icon.svg",
+    "cordis.patch.yml",
+    "tsconfig.json",
+    "tsdown.config.ts",
+    "vitest.config.ts",
+    ".oxlintrc.json",
+    "docs/adr",
+    "docs/dev/vendor-manifest.md",
+    "LICENSE",
+    "NOTICE",
+    "README.md",
+    "pnpm-lock.yaml"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint",
+    "test": "vitest run",
+    "check:vendor": "node scripts/sync-upstream.mjs --check",
+    "sync-manifest": "node scripts/sync-upstream.mjs --manifest --from .scratch/prompt-optimizer",
+    "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm check:size && pnpm check:vendor",
+    "check:licenses": "node scripts/gate-pending.mjs licenses",
+    "check:contracts": "node scripts/gate-pending.mjs contracts",
+    "check:size": "node scripts/check-client-size.mjs"
+  },
+  "dependencies": {
+    "@deepseek-ai/schemastery": "~3.19.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "4.1.0",
+    "@types/node": "26.6.11",
+    "jsdom": "31.0.1",
+    "oxlint": "1.96.0",
+    "tsdown": "0.23.8",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-slots"
+      ],
+      "external": [
+        "react",
+        "react-dom"
+      ]
+    },
+    "compatibility": {
+      "dsh": ">=0.2.2-rc.5 <0.3.0",
+      "dshReleases": {
+        "0.2.2-rc.5": "untested"
+      }
+    }
+  }
+}
