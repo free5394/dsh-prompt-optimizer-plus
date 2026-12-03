@@ -18,16 +18,23 @@ export interface ReadyEvent {
 
 export type RouteSource = 'settings' | 'default' | 'fallback'
 
-export interface RouteInfo {
+/** 降级原因：只这三种，界面据此提示「已改用 X」，不接受自由文本。 */
+export type DegradedReason = 'settings-model-unavailable' | 'non-text-model' | 'fallback-used'
+
+type RouteBase = {
   source: RouteSource
-  /**
-   * 模型路由降级：例如设置里的独立模型对不可用，落到了默认或后备路由。
-   * 与「模板回落」是两件事，按 GLOSSARY 的用词分开记录。
-   */
-  degraded?: boolean
   /** 因模型不支持而未下发的参数名，例如 temperature。 */
   omittedParams?: readonly string[]
 }
+
+/**
+ * 模型路由结论。降级与否用联合类型表达：写了 `degraded: true` 就必须给原因，
+ * 没写降级就不能塞原因 —— 避免「标了降级却说不清为什么」这种半截状态。
+ * 与「模板回落」（templateFallback）是两件事，按 GLOSSARY 的用词分开记录。
+ */
+export type RouteInfo =
+  | (RouteBase & { degraded?: false; degradedReason?: never })
+  | (RouteBase & { degraded: true; degradedReason: DegradedReason })
 
 export interface MetaEvent {
   type: 'meta'
@@ -65,3 +72,15 @@ export type ServerEvent = ReadyEvent | MetaEvent | DeltaEvent | DoneEvent | Erro
 
 /** 事件类型名联合，供契约测试与宿主侧穷尽检查使用。 */
 export type ServerEventType = ServerEvent['type']
+
+/**
+ * 每类事件除 type 之外携带的字段名。docs/dev/contracts.md 由本表生成，
+ * 契约测试断言键集合等于 `ServerEventType`，避免文档与类型各说各话。
+ */
+export const EVENT_FIELDS = {
+  ready: [],
+  meta: ['provider', 'model', 'route', 'templateFallback'],
+  delta: ['text'],
+  done: ['usage', 'elapsedMs'],
+  error: ['code', 'message'],
+} as const satisfies Record<ServerEventType, readonly string[]>

@@ -76,3 +76,6 @@ temp/
 
 # ===== 本地 issue / spec 存储 =====
 .scratch/
+
+# 发布时由 prepack 生成的包内 lockfile 副本
+/pack/

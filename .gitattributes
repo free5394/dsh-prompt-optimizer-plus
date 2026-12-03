@@ -46,6 +46,11 @@ pnpm-lock.yaml  text eol=lf
 *.cmd       text eol=crlf
 *.ps1       text eol=crlf
 
+# ===== vendor 正文与 golden 快照：禁止行内 diff，评审看指纹不看大段文本 =====
+vendor/prompt-optimizer/template/**   linguist-vendored -diff
+vendor/prompt-optimizer/templates/**  linguist-vendored -diff
+tests/fixtures/golden/**              -diff
+
 # ===== 二进制文件（禁止换行符转换与文本 diff）=====
 *.png      binary
 *.jpg      binary

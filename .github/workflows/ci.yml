@@ -68,15 +68,13 @@ jobs:
       - name: 门 4 / 客户端 gzip 增量预算（< 60 KiB）
         run: pnpm check:size
 
-      # ── 门 5、6：M1 补齐，骨架期显式 SKIP（非零退出 + continue-on-error）──
-      # 这两个脚本刻意退出 1 并在步骤摘要里写 SKIP：静默通过会让 M1 误以为门已在。
-      # 补齐真实实现时，删掉 continue-on-error 并把 run 换成真实命令。
-      - name: 门 5 / 依赖许可白名单（M0 显式 SKIP）
-        continue-on-error: true
+      # ── 门 5：依赖许可白名单（只查生产依赖，devDependencies 不进发布物）──
+      - name: 门 5 / 依赖许可白名单
         run: pnpm check:licenses
 
-      - name: 门 6 / 契约文档一致性（M0 显式 SKIP）
-        continue-on-error: true
+      # ── 门 6：契约文档一致性 ──────────────────────────────────────────
+      # docs/dev/contracts.md 由 contracts/*.ts 生成；改了契约忘记重生成，这里变红。
+      - name: 门 6 / 契约文档与契约源一致
         run: pnpm check:contracts
 
       # ── 门禁汇总：把每个步骤的结论摊平到摘要，避免只看最后一个绿勾 ──────
@@ -94,8 +92,8 @@ jobs:
             echo '| 2 | 类型与行为 | `pnpm typecheck && pnpm test` |'
             echo '| 3 | vendor 指纹 | `pnpm check:vendor` |'
             echo '| 4 | 构建与客户端体积 | `pnpm build && pnpm check:size` |'
-            echo '| 5 | 依赖许可白名单 | `pnpm check:licenses`（M0 SKIP） |'
-            echo '| 6 | 契约文档一致性 | `pnpm check:contracts`（M0 SKIP） |'
+            echo '| 5 | 依赖许可白名单 | `pnpm check:licenses` |'
+            echo '| 6 | 契约文档一致性 | `pnpm check:contracts` |'
             echo
             echo "job 结论：\`$JOB_STATUS\`"
           } >> "$GITHUB_STEP_SUMMARY"

@@ -3,7 +3,7 @@
  *
  * 错误码与 HTTP 状态的唯一源（PRD §10 错误码表）。契约源约束：零运行时依赖，
  * 不 import 任何模块。这里只有码与状态，**没有文案**：面向用户的文案由界面层
- * 按 code 查表（规格 0004），契约层不重复定义，也就不会出现两份不一致的措辞。
+ * 按 code 查 `locale/*.json`（规格 0005），契约层不重复定义，也就不会出现两份不一致的措辞。
  *
  * M1 起 docs/dev/contracts.md 由本文件生成，PRD 的表格改为指针（D9b）。
  */
@@ -14,11 +14,15 @@ export interface ErrorSpec {
 }
 
 export const ERROR_CODES = {
+  /** 请求体缺字段或不是合法 JSON；与「草稿为空」分开，便于定位是协议问题还是内容问题。 */
+  E_BAD_REQUEST: { status: 400 },
   E_DRAFT_EMPTY: { status: 400 },
   E_DRAFT_TOO_LONG: { status: 413 },
   E_BODY_TOO_LARGE: { status: 413 },
   /** 信任栅栏拒绝：缺凭据 401，来源不匹配 403。 */
   E_TRUST_REJECTED: { status: [401, 403] },
+  /** 客户端在请求体里指定 provider/model：P0 只认设置，越权即拒绝，不消耗模型调用。 */
+  E_PROVIDER_OVERRIDE: { status: 403 },
   E_NO_ROUTE: { status: 503 },
   E_CONTEXT_TOO_LONG: { status: 413 },
   E_TEMPLATE_INVALID: { status: 500 },

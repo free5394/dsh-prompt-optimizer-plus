@@ -29,8 +29,10 @@ Copyright (C) 2026 free5394
 - 本插件整体以 AGPL-3.0-only 分发；`LICENSE` 为全文，`package.json` 的 `license`
   字段同值。
 - 履约采用「随包源码」：npm 包的 `files` 白名单显式包含 `src/`、`vendor/`、
-  `contracts/`、`scripts/`、构建配置与 `pnpm-lock.yaml`，使拿到 tgz 的第三方可自行
-  重建同名产物并复算指纹。取舍理由见 `docs/adr/0003-agpl-fulfillment.md`。
+  `contracts/`、`scripts/`、构建配置与 lockfile，使拿到 tgz 的第三方可自行
+  重建同名产物并复算指纹。npm 打包会无条件丢弃 `pnpm-lock.yaml`，故锁文件以
+  `pack/pnpm-lock.yaml` 随包（与仓库根同名文件逐字节相同，`prepack` 生成）。
+  取舍理由见 `docs/adr/0003-agpl-fulfillment.md`。
 - AGPL §13（网络交互）义务保留在发布 checklist（M3 落地）：若将来以托管服务形态
   提供修改版，必须向网络用户提供修改版源码入口。
 
