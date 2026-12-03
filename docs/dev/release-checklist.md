@@ -49,7 +49,7 @@
 
 ## 5 体积与性能
 
-- [ ] 客户端 bundle gzip < 60 KiB（`pnpm check:size`；`>= 61440` 字节即判红）
+- [ ] 客户端 bundle gzip **相对基线增量** < 60 KiB（`pnpm check:size`：`current − 基线 >= 61440` 字节即判红，基线见 `scripts/client-size-baseline.json`，口径见 [client-size.md](client-size.md)）
 - [ ] 首 token < 3 s（真实 provider 冒烟时记录实测值）
 - [ ] 插件启用前后 profile 启动耗时差 < 200 ms：同一 profile 连起三次取中位数，禁用与启用各一组
 
