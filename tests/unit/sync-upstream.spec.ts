@@ -1,7 +1,7 @@
 /**
  * SPDX-License-Identifier: AGPL-3.0-only
  *
- * sync-upstream.mjs 的行为测试。M0 的 vendor 内没有上游正文（正文随 M1 引入），
+ * sync-upstream.mjs 的行为测试。M0 的 vendor 内没有上游正文（正文随实现期引入），
  * 所以「篡改一字节必须变红」这条能力用临时夹具证明，而不是靠在仓库里改真文件。
  */
 import { createHash } from 'node:crypto'
@@ -115,13 +115,13 @@ describe('sync-upstream --check', () => {
 
   it('正文只有按规格 §3.1 布局落位才参与比对', () => {
     // 把正文放到上游原路径下（而不是 vendor 布局下），既不算已比对，也不该报错：
-    // 照上游路径去 join，M1 引入正文后永远匹配不上，这条测试就是防那个坑。
+    // 照上游路径去 join，正文入库后永远匹配不上，这条测试就是防那个坑。
     rmSync(join(workspace.vendor, 'template/processor.ts'))
     mkdirSync(join(workspace.vendor, UPSTREAM_PREFIX), { recursive: true })
     writeFileSync(join(workspace.vendor, PROCESSOR), UPSTREAM_FILES[PROCESSOR] ?? '')
     const result = run(workspace, ['--check'])
     expect(result.status, result.stderr).toBe(0)
-    expect(result.stdout).toContain('1 个待 M1 引入正文')
+    expect(result.stdout).toContain('1 个待实现期引入正文')
   })
 
   it('清单路径不在映射范围内即退出 1，而不是静默跳过', () => {
