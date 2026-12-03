@@ -23,11 +23,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      # 本仓库用 SHA-256 对象格式（git init --object-format=sha256）。checkout@v4 默认按
-      # pull_request 的合并提交 SHA 直取，在这种仓库上服务端拒绝按 SHA 取对象，报
-      # 「couldn't find remote ref <64 位 sha>」。显式按分支名取，绕开按 SHA 的取法。
+      # 本仓库用 SHA-256 对象格式（git init --object-format=sha256）。checkout@v4 用 git init
+      # 建的是 sha1 仓库，取 sha256 远端会直接报 `mismatched algorithms: client sha1; server
+      # sha256`；@v7 起修了这个 init（actions/checkout#2439），故这里必须用 v7 及以上。
+      # ref 显式指向分支名，避免它退回去按 pull_request 合并提交的 SHA 直取。
       - name: 取出仓库
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.head_ref || github.ref_name }}
 
